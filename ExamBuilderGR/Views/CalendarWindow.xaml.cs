@@ -561,7 +561,7 @@ public partial class CalendarWindow : Window
         WindowsNotificationsCheck.IsChecked = s.WindowsNotifications;
         OutlookSyncCheck.IsChecked = s.OutlookSync;
 
-        WindowsNote.Text = AppPaths.IsPortable
+        WindowsNote.Text = AppPaths.IsOnRemovableDrive
             ? "Φορητή λειτουργία (φλασάκι): οι ειδοποιήσεις έρχονται μόνο όσο τρέχει το ExamBuilder."
             : "Έρχονται και όταν το ExamBuilder είναι κλειστό (ξεκινά αθόρυβα με τα Windows). Αν ο υπολογιστής ήταν κλειστός, εμφανίζονται μόλις ανοίξει.";
         OutlookNote.Text = OutlookCalendarService.IsClassicOutlookInstalled

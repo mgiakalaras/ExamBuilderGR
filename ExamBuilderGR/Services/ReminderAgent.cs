@@ -47,7 +47,7 @@ public static class ReminderAgent
         try
         {
             using var key = Registry.CurrentUser.CreateSubKey(RunKeyPath);
-            if (settings.WindowsNotifications && !AppPaths.IsPortable)
+            if (settings.WindowsNotifications && !AppPaths.IsOnRemovableDrive)
                 key.SetValue(RunValueName, $"\"{ExePath}\" {Argument}");
             else
                 key.DeleteValue(RunValueName, throwOnMissingValue: false);

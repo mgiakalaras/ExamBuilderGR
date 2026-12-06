@@ -35,6 +35,23 @@ public static class AppPaths
             : full;
     }
 
+    /// <summary>Το πρόγραμμα τρέχει από φλασάκι (αφαιρούμενο δίσκο): εκεί δεν ξεκινά τίποτα με τα Windows.</summary>
+    public static bool IsOnRemovableDrive
+    {
+        get
+        {
+            try
+            {
+                var root = Path.GetPathRoot(Path.GetFullPath(AppFolder));
+                return !string.IsNullOrEmpty(root) && new DriveInfo(root).DriveType == DriveType.Removable;
+            }
+            catch (Exception ex) when (ex is ArgumentException or IOException)
+            {
+                return false;
+            }
+        }
+    }
+
     public static string FromStoredPath(string path) =>
         Path.IsPathRooted(path) ? path : Path.GetFullPath(Path.Combine(AppFolder, path));
 }

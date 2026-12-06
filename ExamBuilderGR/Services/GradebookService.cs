@@ -58,9 +58,22 @@ public static class GradebookService
     public static string DefaultDatabasePath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GradeBook GR", "gradebook.db");
 
-    /// <summary>Η βάση: η ρυθμισμένη από τον χρήστη, αλλιώς η προεπιλεγμένη του GradeBook GR.</summary>
+    /// <summary>
+    /// Η βάση: μέσα στο Teachdock πάντα αυτή του GradeBook της σουίτας (Apps\GradeBookGR\Data),
+    /// αλλιώς η ρυθμισμένη από τον χρήστη, αλλιώς η προεπιλεγμένη του GradeBook GR.
+    /// </summary>
     public static string ResolvePath(string? configured) =>
-        !string.IsNullOrWhiteSpace(configured) ? configured : DefaultDatabasePath;
+        SuiteDatabasePath ?? (!string.IsNullOrWhiteSpace(configured) ? configured : DefaultDatabasePath);
+
+    /// <summary>Η βάση του GradeBook GR όταν και οι δύο εφαρμογές τρέχουν μέσα στο Teachdock (Apps\ExamBuilderGR δίπλα σε Apps\GradeBookGR).</summary>
+    public static string? SuiteDatabasePath
+    {
+        get
+        {
+            var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "GradeBookGR", "Data", "gradebook.db"));
+            return File.Exists(path) ? path : null;
+        }
+    }
 
     // ------------------------------------------------------------------ κωδικός
 
@@ -85,6 +98,23 @@ public static class GradebookService
         {
             UnlockedKeys.Remove(Path.GetFullPath(databasePath));
             throw;
+        }
+    }
+
+    /// <summary>Ξεκλείδωμα με το κλειδί που έδωσε το Teachdock (χωρίς κωδικό). false = το κλειδί δεν ανοίγει τη βάση.</summary>
+    public static bool TryUseKey(string databasePath, byte[] key)
+    {
+        if (!IsProtected(databasePath)) return true;
+        UnlockedKeys[Path.GetFullPath(databasePath)] = key.ToArray();
+        try
+        {
+            using var _ = Open(databasePath, readOnly: true);
+            return true;
+        }
+        catch (Exception ex) when (ex is GradebookException or SqliteException)
+        {
+            UnlockedKeys.Remove(Path.GetFullPath(databasePath));
+            return false;
         }
     }
 

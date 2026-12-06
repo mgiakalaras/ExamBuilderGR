@@ -46,7 +46,14 @@ public partial class MainWindow : Window
         // Ο φύλακας υπενθυμίσεων ξεκινά αν υπάρχουν προγραμματισμένα διαγωνίσματα.
         var schedule = ScheduleService.Load();
         if (schedule.Entries.Count > 0) ReminderAgent.Apply(schedule.Settings);
+        if (App.TeachdockKey is { } key)
+        {
+            _viewModel.UseTeachdockKey(key);
+            Array.Clear(key);
+        }
         if (App.OpenCalendarOnStart) _viewModel.OpenCalendarCommand.Execute(null);
+        else if (App.OpenFileOnStart is { } file) await _viewModel.OpenFileAsync(file);
+        else if (App.NewExamOnStart) _viewModel.NewExamCommand.Execute(null);
     }
 
     // ---------------------------------------------------------------- μενού

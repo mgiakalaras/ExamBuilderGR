@@ -26,6 +26,15 @@ public partial class App : Application
     /// <summary>Η εφαρμογή άνοιξε από υπενθύμιση: δείχνει κατευθείαν το ημερολόγιο.</summary>
     public static bool OpenCalendarOnStart { get; private set; }
 
+    /// <summary>Η εφαρμογή άνοιξε από το «Νέο διαγώνισμα» του Teachdock: ξεκινά κατευθείαν νέο διαγώνισμα.</summary>
+    public static bool NewExamOnStart { get; private set; }
+
+    /// <summary>Διαγώνισμα που ζήτησε να ανοίξει το Teachdock (--open "αρχείο").</summary>
+    public static string? OpenFileOnStart { get; private set; }
+
+    /// <summary>Το κλειδί της βάσης του GradeBook, όταν το ExamBuilder άνοιξε από ξεκλειδωμένο Teachdock.</summary>
+    public static byte[]? TeachdockKey { get; private set; }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         if (e.Args.Contains(ReminderAgent.Argument))
@@ -40,6 +49,10 @@ public partial class App : Application
 
         OpenCalendarOnStart = e.Args.Contains(ReminderAgent.CalendarArgument) ||
                               ToastNotificationManagerCompat.WasCurrentProcessToastActivated();
+        NewExamOnStart = e.Args.Contains("--new");
+        var open = Array.IndexOf(e.Args, "--open");
+        if (open >= 0 && open + 1 < e.Args.Length && System.IO.File.Exists(e.Args[open + 1])) OpenFileOnStart = e.Args[open + 1];
+        TeachdockKey = TeachdockKeyHandoff.Receive();
         base.OnStartup(e);
     }
 

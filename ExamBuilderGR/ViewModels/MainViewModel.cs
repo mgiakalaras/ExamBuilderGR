@@ -567,6 +567,18 @@ public sealed class MainViewModel : INotifyPropertyChanged
         await LoadExamFromPathAsync(path);
     }
 
+    /// <summary>Το κλειδί της βάσης του GradeBook από το Teachdock: η σύνδεση με το GradeBook δεν ζητά κωδικό.</summary>
+    public void UseTeachdockKey(byte[] key) => GradebookService.TryUseKey(GradebookDbPath, key);
+
+    /// <summary>Ανοίγει διαγώνισμα που ζητήθηκε από έξω (π.χ. από την αναζήτηση του Teachdock).</summary>
+    public async Task OpenFileAsync(string path)
+    {
+        if (CurrentFilePath is not null &&
+            string.Equals(Path.GetFullPath(path), Path.GetFullPath(CurrentFilePath), StringComparison.OrdinalIgnoreCase)) return;
+        if (!await ConfirmDiscardChangesAsync()) return;
+        await LoadExamFromPathAsync(path);
+    }
+
     private async Task LoadExamFromPathAsync(string path)
     {
         try
