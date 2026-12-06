@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -16,9 +16,7 @@ public sealed class SchoolLogoService
 
     public SchoolLogoService()
     {
-        var root = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-            "ExamBuilder GR");
+        var root = AppPaths.DataRoot;
         AssetsFolder = Path.Combine(root, "Στοιχεία εφαρμογής");
         Directory.CreateDirectory(AssetsFolder);
     }
@@ -37,7 +35,7 @@ public sealed class SchoolLogoService
 
         if (string.Equals(Path.GetFullPath(sourcePath), Path.GetFullPath(destination),
                 StringComparison.OrdinalIgnoreCase))
-            return destination;
+            return AppPaths.ToStoredPath(destination);
 
         foreach (var oldLogo in Directory.EnumerateFiles(AssetsFolder, "school-logo.*"))
         {
@@ -50,29 +48,32 @@ public sealed class SchoolLogoService
         }
 
         File.Copy(sourcePath, destination, overwrite: true);
-        if (LoadImage(destination) is null)
+        try
+        {
+            Decode(File.ReadAllBytes(destination));
+        }
+        catch (Exception ex)
         {
             try { File.Delete(destination); } catch { }
-            throw new InvalidDataException("Το επιλεγμένο αρχείο δεν είναι έγκυρη εικόνα.");
+            throw new InvalidDataException($"Η εικόνα δεν διαβάστηκε: {ex.Message}", ex);
         }
 
-        return destination;
+        // Στη φορητή λειτουργία κρατιέται σχετική διαδρομή, ώστε το λογότυπο να βρίσκεται
+        // ακόμη κι όταν το φλασάκι πάρει άλλο γράμμα δίσκου.
+        return AppPaths.ToStoredPath(destination);
     }
 
     public static ImageSource? LoadImage(string? path, bool grayscale = false)
     {
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return null;
+        if (string.IsNullOrWhiteSpace(path)) return null;
+        path = AppPaths.FromStoredPath(path);
+        if (!File.Exists(path)) return null;
 
         try
         {
-            var bitmap = new BitmapImage();
-            bitmap.BeginInit();
-            bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.CreateOptions = BitmapCreateOptions.PreservePixelFormat;
-            bitmap.UriSource = new Uri(path, UriKind.Absolute);
-            bitmap.EndInit();
-            bitmap.Freeze();
-
+            // Διάβασμα από bytes και όχι από διαδρομή: το WPF κρατά στη μνήμη εικόνες ανά διαδρομή,
+            // οπότε νέο λογότυπο με το ίδιο όνομα αρχείου εμφάνιζε το παλιό.
+            BitmapSource bitmap = Decode(File.ReadAllBytes(path));
             if (!grayscale) return bitmap;
 
             var converted = new FormatConvertedBitmap(bitmap, PixelFormats.Gray32Float, null, 0);
@@ -83,5 +84,44 @@ public sealed class SchoolLogoService
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Αποκωδικοποίηση εικόνας: πρώτα με το WPF (ίδιος τρόπος με τις εικόνες ερωτήσεων) και,
+    /// αν αποτύχει, μέσω GDI+ με μετατροπή σε PNG.
+    /// </summary>
+    private static BitmapSource Decode(byte[] bytes)
+    {
+        try
+        {
+            return FromStream(new MemoryStream(bytes, writable: false));
+        }
+        catch (Exception wpfError)
+        {
+            try
+            {
+                using var input = new MemoryStream(bytes, writable: false);
+                using var image = System.Drawing.Image.FromStream(input);
+                using var png = new MemoryStream();
+                image.Save(png, System.Drawing.Imaging.ImageFormat.Png);
+                png.Position = 0;
+                return FromStream(png);
+            }
+            catch
+            {
+                throw wpfError;
+            }
+        }
+    }
+
+    private static BitmapSource FromStream(Stream stream)
+    {
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.StreamSource = stream;
+        bitmap.EndInit();
+        bitmap.Freeze();
+        return bitmap;
     }
 }

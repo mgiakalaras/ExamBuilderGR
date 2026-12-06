@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -14,9 +14,7 @@ public sealed class QuestionBankService
 
     public QuestionBankService()
     {
-        var rootFolder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-            "ExamBuilder GR");
+        var rootFolder = AppPaths.DataRoot;
         LibraryFolder = Path.Combine(rootFolder, "Βιβλιοθήκη Ερωτήσεων");
         Directory.CreateDirectory(LibraryFolder);
     }

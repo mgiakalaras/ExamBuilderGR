@@ -1,0 +1,61 @@
+<Window x:Class="ExamBuilderGR.Views.GradebookPushWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Προσθήκη στο GradeBook GR" Height="560" Width="600" MinHeight="480" MinWidth="520"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanResizeWithGrip"
+        Background="{DynamicResource AppBackgroundBrush}">
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Background="{DynamicResource ToolbarBackgroundBrush}" Padding="18,12">
+            <StackPanel>
+                <TextBlock Text="Προσθήκη αξιολόγησης στο GradeBook" FontSize="18" FontWeight="SemiBold"/>
+                <TextBlock x:Name="TeachingText" Style="{StaticResource MutedText}" FontSize="11.5" Margin="0,2,0,0"/>
+            </StackPanel>
+        </Border>
+        <Border DockPanel.Dock="Top" Height="2" Background="{DynamicResource AccentGradientBrush}" Opacity="0.9"/>
+
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource ToolbarBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,10">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Άκυρο" Style="{StaticResource SecondaryButton}" Click="Cancel_Click"/>
+                <Button x:Name="AddButton" Content="Προσθήκη στο GradeBook" Click="Add_Click" IsEnabled="False"/>
+            </StackPanel>
+        </Border>
+
+        <StackPanel Margin="16">
+            <TextBlock Text="Κριτήριο στο οποίο θα μπει" Style="{StaticResource FieldLabel}"/>
+            <Border Style="{StaticResource PanelBorder}" Padding="4" Margin="0,5,0,12" Height="170">
+                <Grid>
+                    <ListBox x:Name="CriteriaList" DisplayMemberPath="Display" SelectionChanged="CriteriaList_SelectionChanged"/>
+                    <TextBlock x:Name="MessageText" Style="{StaticResource MutedText}" TextAlignment="Center" Margin="16"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                </Grid>
+            </Border>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="150"/>
+                    <ColumnDefinition Width="90"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,8,0">
+                    <TextBlock Text="Τίτλος αξιολόγησης" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="TitleBox" Margin="0,5,0,0"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                    <TextBlock Text="Ημερομηνία" Style="{StaticResource FieldLabel}"/>
+                    <DatePicker x:Name="DatePick" Margin="0,5,0,0"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Βάρος" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="WeightBox" Style="{StaticResource PointsTextBox}" Text="1" Margin="0,5,0,0"
+                             ToolTip="Βάρος της αξιολόγησης μέσα στο κριτήριο (συνήθως 1)"/>
+                </StackPanel>
+            </Grid>
+
+            <Border Style="{StaticResource EditorCard}" Margin="0,14,0,0" Padding="12">
+                <TextBlock Style="{StaticResource MutedText}" FontSize="11.5" TextWrapping="Wrap"
+                           Text="Η αξιολόγηση θα εμφανιστεί στο βαθμολόγιο του GradeBook, έτοιμη για βαθμούς. Πριν από την πρώτη εγγραφή της ημέρας κρατιέται αντίγραφο ασφαλείας της βάσης (φάκελος Backups του GradeBook). Αν το GradeBook είναι ανοιχτό, άνοιξε ξανά το βαθμολόγιο για να τη δεις."/>
+            </Border>
+        </StackPanel>
+    </DockPanel>
+</Window>

@@ -83,7 +83,7 @@ public partial class SchoolSettingsWindow : Window
         }
 
         if (Profile.ShowSchoolLogo && !string.IsNullOrWhiteSpace(Profile.SchoolLogoPath) &&
-            !File.Exists(Profile.SchoolLogoPath))
+            !File.Exists(AppPaths.FromStoredPath(Profile.SchoolLogoPath)))
         {
             MessageBox.Show(this,
                 "Το αποθηκευμένο λογότυπο δεν βρέθηκε. Επίλεξε ξανά την εικόνα ή πάτησε Καθαρισμός.",

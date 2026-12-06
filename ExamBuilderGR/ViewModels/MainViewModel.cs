@@ -19,6 +19,7 @@ public sealed record QuestionTypeOption(QuestionType Value, string Label);
 public sealed record AnswerAreaTypeOption(AnswerAreaType Value, string Label);
 public sealed record BooleanAnswerOption(bool Value, string Label);
 public sealed record IntOption(int Value, string Label);
+public sealed record KindOption(AssessmentKind Value, string Label);
 
 public sealed class MainViewModel : INotifyPropertyChanged
 {
@@ -42,6 +43,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string? _currentFilePath;
     private int _previewGroupIndex;
     private bool _autosaveRunning;
+    private bool _gradebookPasswordDeclined;
+    private readonly HashSet<Guid> _criterionChoiceDeclined = new();
 
     public SchoolProfile School
     {
@@ -68,6 +71,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             _previewGroupIndex = 0;
             Raise(nameof(PreviewGroupIndex));
             RaiseDerivedExamProperties();
+            if (_exam.IsProject) WorkspaceTabIndex = 0;
             InvalidatePreview();
         }
     }
@@ -99,7 +103,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ExamSection? SelectedSection
     {
         get => _selectedSection;
-        set => Set(ref _selectedSection, value);
+        set
+        {
+            if (Set(ref _selectedSection, value)) Raise(nameof(SelectedSectionTitle));
+        }
     }
 
     public ExamQuestion? SelectedQuestion
@@ -128,6 +135,41 @@ public sealed class MainViewModel : INotifyPropertyChanged
         new(3, "Ομάδες Α, Β, Γ"),
         new(4, "Ομάδες Α, Β, Γ, Δ")
     ];
+
+    public IReadOnlyList<KindOption> KindOptions { get; } =
+    [
+        new(AssessmentKind.Exam, "Διαγώνισμα"),
+        new(AssessmentKind.Test, "Τεστ / ολιγόλεπτο"),
+        new(AssessmentKind.Project, "Εργασία τετραμήνου"),
+        new(AssessmentKind.FinalExam, "Γραπτή εξέταση (προαγωγικές/απολυτήριες)")
+    ];
+
+    public bool IsProject => Exam.IsProject;
+    public bool IsNotProject => !Exam.IsProject;
+
+    public bool HasGradebookLink => Exam.Gradebook is not null;
+    public string GradebookSummary => Exam.Gradebook is not null
+        ? $"{Exam.Gradebook.Summary} · {Exam.Gradebook.SchoolName}"
+        : GradebookDatabaseState;
+
+    /// <summary>Κατάσταση της βάσης του GradeBook όταν το διαγώνισμα δεν έχει ακόμη συνδεθεί με τμήμα.</summary>
+    private string GradebookDatabaseState
+    {
+        get
+        {
+            var path = GradebookDbPath;
+            if (!File.Exists(path))
+                return "Δεν βρέθηκε βάση του GradeBook GR σε αυτόν τον υπολογιστή. Αν χρησιμοποιείς φορητό GradeBook, πάτα «Τμήμα / μάθημα» και διάλεξε το gradebook.db.";
+            var protectedNote = GradebookService.IsProtected(path) ? " (με κωδικό· θα σου ζητηθεί μία φορά)" : string.Empty;
+            return $"✓ Βρέθηκε το GradeBook GR{protectedNote}. Το διαγώνισμα δεν έχει συνδεθεί ακόμη με τμήμα: πάτα «Τμήμα / μάθημα από GradeBook…».";
+        }
+    }
+    public string GradebookAssessmentText => Exam.Gradebook?.AssessmentId is null
+        ? string.Empty
+        : $"✓ Υπάρχει στο GradeBook ως αξιολόγηση (κριτήριο «{Exam.Gradebook.CriterionName}»).";
+    public bool CanPushToGradebook => Exam.Gradebook is not null && Exam.Gradebook.AssessmentId is null;
+
+    private string GradebookDbPath => GradebookService.ResolvePath(_appSettings.GradebookDbPath);
 
     public bool HasGroups => Exam.GroupCount > 1;
     private IReadOnlyList<string> _groupNames = ExamVariantService.GetGroupNames(1);
@@ -203,7 +245,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         ? "Νέο διαγώνισμα · δεν έχει αποθηκευτεί"
         : Path.GetFileName(CurrentFilePath);
 
-    public IReadOnlyList<string> RecentFiles => _appSettings.RecentFiles;
+    public IReadOnlyList<string> RecentFiles => _appSettings.RecentFiles.Select(AppPaths.FromStoredPath).ToList();
 
     public int WorkspaceTabIndex
     {
@@ -222,7 +264,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
     public string StatusMessage { get => _statusMessage; set => Set(ref _statusMessage, value); }
-    public string AppSignature => AppInfo.ShortSignature;
+    public string AppSignature => AppInfo.ShortSignature + (AppPaths.IsPortable ? " • Φορητή (USB)" : string.Empty);
     public bool IsDirty
     {
         get => _isDirty;
@@ -277,6 +319,14 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand MoveQuestionUpCommand { get; }
     public ICommand MoveQuestionDownCommand { get; }
     public ICommand DuplicateQuestionCommand { get; }
+    public ICommand OpenTrapezaCommand { get; }
+    public ICommand OpenHistoryCommand { get; }
+    public ICommand OpenCalendarCommand { get; }
+    public ICommand LinkGradebookCommand { get; }
+    public ICommand UnlinkGradebookCommand { get; }
+    public ICommand PushToGradebookCommand { get; }
+    public ICommand AddRubricCriterionCommand { get; }
+    public ICommand DeleteRubricCriterionCommand { get; }
     public ICommand OpenExamCommand { get; }
     public ICommand OpenExamsFolderCommand { get; }
     public ICommand OpenDataFolderCommand { get; }
@@ -327,6 +377,14 @@ public sealed class MainViewModel : INotifyPropertyChanged
         MoveQuestionUpCommand = new RelayCommand(question => MoveQuestion(question as ExamQuestion, -1));
         MoveQuestionDownCommand = new RelayCommand(question => MoveQuestion(question as ExamQuestion, +1));
         DuplicateQuestionCommand = new RelayCommand(question => DuplicateQuestion(question as ExamQuestion));
+        OpenTrapezaCommand = new RelayCommand(_ => OpenTrapeza());
+        OpenHistoryCommand = new RelayCommand(async _ => await OpenHistoryAsync());
+        OpenCalendarCommand = new RelayCommand(async _ => await OpenCalendarAsync());
+        LinkGradebookCommand = new RelayCommand(_ => LinkGradebook());
+        UnlinkGradebookCommand = new RelayCommand(_ => UnlinkGradebook());
+        PushToGradebookCommand = new RelayCommand(_ => PushToGradebook());
+        AddRubricCriterionCommand = new RelayCommand(_ => AddRubricCriterion());
+        DeleteRubricCriterionCommand = new RelayCommand(item => DeleteRubricCriterion(item as RubricCriterion));
         OpenExamCommand = new RelayCommand(async _ => await OpenExamAsync());
         OpenExamsFolderCommand = new RelayCommand(_ => OpenExamsFolder());
         OpenDataFolderCommand = new RelayCommand(_ => OpenDataFolder());
@@ -465,6 +523,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
             CaptureCleanState();
             _storage.ClearRecovery();
             StatusMessage = $"Αποθηκεύτηκε: {path}";
+            await SyncWithGradebookAsync();
+            SyncSchedule(path);
             return true;
         }
         catch (Exception ex)
@@ -477,7 +537,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     private void AddToRecent(string path)
     {
-        AppSettingsService.PushRecent(_appSettings, path);
+        AppSettingsService.PushRecent(_appSettings, AppPaths.ToStoredPath(path));
         _appSettingsService.Save(_appSettings);
         Raise(nameof(RecentFiles));
     }
@@ -497,7 +557,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         {
             MessageBox.Show($"Το αρχείο δεν βρέθηκε και αφαιρείται από τα πρόσφατα:\n\n{path}",
                 "Πρόσφατα αρχεία", MessageBoxButton.OK, MessageBoxImage.Information);
-            _appSettings.RecentFiles.RemoveAll(item => string.Equals(item, path, StringComparison.OrdinalIgnoreCase));
+            _appSettings.RecentFiles.RemoveAll(item => string.Equals(AppPaths.FromStoredPath(item), path, StringComparison.OrdinalIgnoreCase));
             _appSettingsService.Save(_appSettings);
             Raise(nameof(RecentFiles));
             return;
@@ -803,6 +863,342 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 MessageBoxButton.OK, MessageBoxImage.Error);
             StatusMessage = "Η βιβλιοθήκη ερωτήσεων δεν άνοιξε";
         }
+    }
+
+    // ------------------------------------------------------------------ ιστορικό
+
+    private async Task OpenHistoryAsync()
+    {
+        var dialog = new HistoryWindow(_storage.ExamsFolder, RecentFiles) { Owner = Application.Current.MainWindow };
+        if (dialog.ShowDialog() != true || dialog.SelectedFile is null) return;
+        if (CurrentFilePath is not null &&
+            string.Equals(Path.GetFullPath(dialog.SelectedFile), Path.GetFullPath(CurrentFilePath), StringComparison.OrdinalIgnoreCase))
+            return;
+        if (!await ConfirmDiscardChangesAsync()) return;
+        await LoadExamFromPathAsync(dialog.SelectedFile);
+    }
+
+    // ------------------------------------------------------------------ ημερολόγιο
+
+    private async Task OpenCalendarAsync()
+    {
+        var dialog = new CalendarWindow(Exam, CurrentFilePath, GradebookDbPath) { Owner = Application.Current.MainWindow };
+        if (dialog.ShowDialog() != true || dialog.ExamToOpen is not { } path) return;
+        if (CurrentFilePath is not null &&
+            string.Equals(Path.GetFullPath(path), Path.GetFullPath(CurrentFilePath), StringComparison.OrdinalIgnoreCase))
+            return;
+        if (!await ConfirmDiscardChangesAsync()) return;
+        await LoadExamFromPathAsync(path);
+    }
+
+    /// <summary>
+    /// Αν το διαγώνισμα είναι στο ημερολόγιο και άλλαξε η ημερομηνία του, καταγράφεται ως μετάθεση
+    /// και μετακινούνται οι υπενθυμίσεις (και τα ραντεβού του Outlook).
+    /// </summary>
+    private void SyncSchedule(string path)
+    {
+        try
+        {
+            var data = ScheduleService.Load();
+            var entry = data.Entries.FirstOrDefault(e => e.ExamId == Exam.Id);
+            if (entry is null) return;
+
+            var stored = AppPaths.ToStoredPath(path);
+            var date = (Exam.IsProject && Exam.ProjectDueDate is DateTime due ? due : Exam.ExamDate).Date;
+            var moved = entry.Date != date;
+            if (!moved && entry.ExamFilePath == stored) return;
+
+            entry.ExamFilePath = stored;
+            if (moved)
+            {
+                entry.History.Add($"{entry.Date.ToString("d/M/yyyy", ScheduleService.Greek)} → {date.ToString("d/M/yyyy", ScheduleService.Greek)}" +
+                                  $" · από το διαγώνισμα (αλλαγή {DateTime.Now.ToString("d/M", ScheduleService.Greek)})");
+                entry.Date = date;
+                if (!entry.NotifyByManual) entry.NotifyBy = ScheduleService.DefaultNotifyBy(date, data.Settings);
+                entry.Revision++;
+                if (data.Settings.OutlookSync && OutlookCalendarService.IsClassicOutlookInstalled)
+                {
+                    try { OutlookCalendarService.Sync(entry, data.Settings); }
+                    catch { /* το ημερολόγιο της εφαρμογής ενημερώνεται έτσι κι αλλιώς */ }
+                }
+            }
+            ScheduleService.Save(data);
+            if (moved)
+                StatusMessage += $" · Μετατέθηκε και στο ημερολόγιο ({date.ToString("d/M/yyyy", ScheduleService.Greek)}).";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage += $" · Το ημερολόγιο δεν ενημερώθηκε: {ex.Message}";
+        }
+    }
+
+    // ------------------------------------------------------------------ GradeBook GR
+
+    private void LinkGradebook()
+    {
+        var dialog = new GradebookPickerWindow(GradebookDbPath, Exam.Gradebook) { Owner = Application.Current.MainWindow };
+        if (dialog.ShowDialog() != true || dialog.Result is null) return;
+
+        // Αν ο χρήστης διάλεξε άλλη βάση, τη θυμόμαστε.
+        if (!string.Equals(dialog.DatabasePath, GradebookService.DefaultDatabasePath, StringComparison.OrdinalIgnoreCase))
+            _appSettings.GradebookDbPath = dialog.DatabasePath;
+        else
+            _appSettings.GradebookDbPath = null;
+        _appSettingsService.Save(_appSettings);
+
+        var link = dialog.Result;
+        // Η ίδια ανάθεση/τετράμηνο κρατά την ήδη δημιουργημένη αξιολόγηση.
+        if (Exam.Gradebook is { } previous && previous.TeachingId == link.TeachingId && previous.TermId == link.TermId)
+        {
+            link.AssessmentId = previous.AssessmentId;
+            link.CriterionName = previous.CriterionName;
+        }
+        Exam.Gradebook = link;
+
+        if (dialog.FillExamFields)
+        {
+            Exam.Subject = link.CourseName;
+            if (!string.IsNullOrWhiteSpace(link.GradeLevelName)) Exam.Grade = link.GradeLevelName;
+            Exam.ClassSection = link.SectionName;
+        }
+
+        StatusMessage = $"Συνδέθηκε με το GradeBook: {link.Summary}";
+    }
+
+    private void UnlinkGradebook()
+    {
+        if (Exam.Gradebook is null) return;
+        var answer = MessageBox.Show(
+            "Να αφαιρεθεί η σύνδεση με το GradeBook; Ό,τι υπάρχει ήδη στο GradeBook δεν σβήνεται.",
+            "GradeBook GR", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes) return;
+        Exam.Gradebook = null;
+        StatusMessage = "Η σύνδεση με το GradeBook αφαιρέθηκε";
+    }
+
+    private void PushToGradebook()
+    {
+        if (Exam.Gradebook is null)
+        {
+            LinkGradebook();
+            if (Exam.Gradebook is null) return;
+        }
+
+        if (Exam.Kind == AssessmentKind.FinalExam)
+        {
+            MessageBox.Show(
+                "Η γραπτή εξέταση (προαγωγικές/απολυτήριες) καταχωρίζεται στο GradeBook στη στήλη «Γραπτά» του ετήσιου βαθμού, όχι ως αξιολόγηση τετραμήνου.",
+                "GradeBook GR", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var link = Exam.Gradebook!;
+        if (!GradebookPasswordWindow.EnsureUnlocked(GradebookDbPath, Application.Current.MainWindow)) return;
+        try
+        {
+            if (link.AssessmentId is int existing && GradebookService.AssessmentExists(GradebookDbPath, existing))
+            {
+                MessageBox.Show("Αυτή η αξιολόγηση υπάρχει ήδη στο GradeBook.", "GradeBook GR",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "GradeBook GR", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var date = Exam.IsProject && Exam.ProjectDueDate is DateTime due ? due : Exam.ExamDate;
+        var dialog = new GradebookPushWindow(GradebookDbPath, link, Exam.Title, date, Exam.Kind)
+        {
+            Owner = Application.Current.MainWindow
+        };
+        if (dialog.ShowDialog() != true || dialog.AssessmentId is null) return;
+
+        Exam.Gradebook = new GradebookLink
+        {
+            SchoolId = link.SchoolId, SchoolName = link.SchoolName, YearId = link.YearId, YearLabel = link.YearLabel,
+            TermId = link.TermId, TermNumber = link.TermNumber, TeachingId = link.TeachingId,
+            CourseId = link.CourseId, CourseName = link.CourseName, SectionId = link.SectionId,
+            SectionName = link.SectionName, GradeLevelName = link.GradeLevelName,
+            AssessmentId = dialog.AssessmentId, CriterionName = dialog.CriterionName
+        };
+        StatusMessage = $"Προστέθηκε στο GradeBook (κριτήριο «{dialog.CriterionName}»). Αντίγραφο ασφαλείας: {dialog.BackupPath}";
+        _ = SaveAsync();
+    }
+
+    /// <summary>
+    /// Μετά από κάθε αποθήκευση συνδεδεμένου διαγωνίσματος: αν δεν υπάρχει ακόμη στο GradeBook, προστίθεται
+    /// αυτόματα ως αξιολόγηση στο κατάλληλο κριτήριο (Διαγώνισμα/Τεστ/Εργασία). Αν υπάρχει, ενημερώνονται
+    /// ο τίτλος και η ημερομηνία. Ο κωδικός της βάσης ζητείται μία φορά ανά εκκίνηση.
+    /// </summary>
+    private async Task SyncWithGradebookAsync()
+    {
+        var link = Exam.Gradebook;
+        if (link is null || link.TermId is not int termId || Exam.Kind == AssessmentKind.FinalExam) return;
+
+        var db = GradebookDbPath;
+        var date = Exam.IsProject && Exam.ProjectDueDate is DateTime due ? due : Exam.ExamDate;
+        try
+        {
+            if (!GradebookService.IsUnlocked(db))
+            {
+                if (_gradebookPasswordDeclined ||
+                    !GradebookPasswordWindow.EnsureUnlocked(db, Application.Current.MainWindow))
+                {
+                    _gradebookPasswordDeclined = true;
+                    StatusMessage += " · Το GradeBook δεν ενημερώθηκε (χρειάζεται ο κωδικός του).";
+                    return;
+                }
+            }
+
+            if (link.AssessmentId is int id && GradebookService.AssessmentExists(db, id))
+            {
+                if (GradebookService.UpdateAssessment(db, id, Exam.Title, date))
+                    StatusMessage += " · Ενημερώθηκε και στο GradeBook.";
+                return;
+            }
+
+            var criterion = GradebookService.SuggestCriterion(GradebookService.LoadCriteria(db, link.TeachingId, termId), Exam.Kind);
+            if (criterion is null)
+            {
+                // Δεν υπάρχει κριτήριο με προφανές όνομα: ρωτάμε μία φορά ανά διαγώνισμα σε ποιο θα μπει.
+                if (_criterionChoiceDeclined.Add(Exam.Id)) PushToGradebook();
+                return;
+            }
+
+            var (newId, _) = GradebookService.AddAssessment(db, criterion.Id, Exam.Title, date, 1m);
+            Exam.Gradebook = new GradebookLink
+            {
+                SchoolId = link.SchoolId, SchoolName = link.SchoolName, YearId = link.YearId, YearLabel = link.YearLabel,
+                TermId = link.TermId, TermNumber = link.TermNumber, TeachingId = link.TeachingId,
+                CourseId = link.CourseId, CourseName = link.CourseName, SectionId = link.SectionId,
+                SectionName = link.SectionName, GradeLevelName = link.GradeLevelName,
+                AssessmentId = newId, CriterionName = criterion.Name
+            };
+
+            // Ξανά αποθήκευση ώστε το αρχείο να θυμάται την αξιολόγηση του GradeBook.
+            if (CurrentFilePath is not null)
+            {
+                await _storage.SaveExamToPathAsync(Exam, CurrentFilePath);
+                CaptureCleanState();
+            }
+            StatusMessage = $"Αποθηκεύτηκε και καταχωρίστηκε στο GradeBook: {link.CourseName} · {link.SectionName}, κριτήριο «{criterion.Name}». " +
+                            "Αν το GradeBook είναι ανοιχτό, άνοιξε ξανά το βαθμολόγιο για να τη δεις.";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage += $" · Το GradeBook δεν ενημερώθηκε: {ex.Message}";
+        }
+    }
+
+    // ------------------------------------------------------------------ εργασία τετραμήνου
+
+    private void AddRubricCriterion()
+    {
+        Exam.Rubric.Add(new RubricCriterion { Name = $"Κριτήριο {Exam.Rubric.Count + 1}", Points = 0 });
+        StatusMessage = "Προστέθηκε κριτήριο αξιολόγησης";
+    }
+
+    private void DeleteRubricCriterion(RubricCriterion? criterion)
+    {
+        if (criterion is null) return;
+        Exam.Rubric.Remove(criterion);
+        StatusMessage = "Το κριτήριο αφαιρέθηκε";
+    }
+
+    /// <summary>Όταν διαλέγεται «Εργασία τετραμήνου» για πρώτη φορά, μπαίνει μια τυπική ρουμπρίκα στην κλίμακα.</summary>
+    private void EnsureProjectDefaults()
+    {
+        if (!Exam.IsProject) return;
+
+        if (Exam.Rubric.Count == 0)
+        {
+            var scale = Exam.MaxPoints;
+            (string Name, string Description, decimal Share)[] defaults =
+            [
+                ("Περιεχόμενο και ακρίβεια", "Πληρότητα, ορθότητα και κατανόηση του θέματος", 0.40m),
+                ("Δομή και οργάνωση", "Λογική σειρά, σαφής δομή, πηγές", 0.20m),
+                ("Πρωτοτυπία και κριτική σκέψη", "Προσωπική επεξεργασία, παραδείγματα, συμπεράσματα", 0.20m),
+                ("Παρουσίαση και συνέπεια", "Εμφάνιση, γλώσσα, τήρηση προθεσμίας", 0.20m)
+            ];
+            foreach (var item in defaults)
+                Exam.Rubric.Add(new RubricCriterion { Name = item.Name, Description = item.Description, Points = Math.Round(scale * item.Share, 1) });
+        }
+
+        if (Exam.ProjectDueDate is null) Exam.ProjectDueDate = Exam.ExamDate.AddDays(21);
+        if (Exam.Instructions.Contains("Να απαντήσετε σε όλα τα θέματα", StringComparison.Ordinal))
+            Exam.Instructions = "Η εργασία είναι ατομική. Να αναφέρεις στο τέλος τις πηγές που χρησιμοποίησες.";
+        if (Exam.Title.Contains("Διαγώνισμα", StringComparison.CurrentCultureIgnoreCase))
+            Exam.Title = Exam.Title.Replace("Διαγώνισμα", "Εργασία", StringComparison.CurrentCultureIgnoreCase);
+        if (Exam.GroupCount > 1) Exam.GroupCount = 1;
+        if (WorkspaceTabIndex != 0) WorkspaceTabIndex = 0;
+    }
+
+    private void OpenTrapeza()
+    {
+        var dialog = new TrapezaWindow(this) { Owner = Application.Current.MainWindow };
+        dialog.ShowDialog();
+    }
+
+    public (int? TypeId, int? ClassId, int? LessonId) TrapezaLastSelection
+    {
+        get => (_appSettings.TrapezaTypeId, _appSettings.TrapezaClassId, _appSettings.TrapezaLessonId);
+        set
+        {
+            _appSettings.TrapezaTypeId = value.TypeId;
+            _appSettings.TrapezaClassId = value.ClassId;
+            _appSettings.TrapezaLessonId = value.LessonId;
+            _appSettingsService.Save(_appSettings);
+        }
+    }
+
+    public string? SelectedSectionTitle => SelectedSection?.Title;
+
+    /// <summary>
+    /// Περνά στο διαγώνισμα ένα θέμα της Τράπεζας: ως νέο θέμα (με την κεντρική εκφώνηση)
+    /// ή στο τέλος του επιλεγμένου θέματος. Επιστρέφει μήνυμα για τη γραμμή κατάστασης.
+    /// </summary>
+    public string AddFromTrapeza(TrapezaImportResult import, bool asNewSection)
+    {
+        if (import.Questions.Count == 0) return "Δεν βρέθηκε περιεχόμενο για να περάσει.";
+
+        ExamSection section;
+        if (asNewSection || SelectedSection is null)
+        {
+            var index = Exam.Sections.Count;
+            var letter = index < GreekLetters.Length ? GreekLetters[index] : (index + 1).ToString();
+            section = new ExamSection { Title = $"ΘΕΜΑ {letter}", IntroText = import.IntroText };
+            foreach (var image in import.IntroImages) section.Images.Add(image);
+            Exam.Sections.Add(section);
+        }
+        else
+        {
+            section = SelectedSection;
+            if (!string.IsNullOrWhiteSpace(import.IntroText))
+                section.IntroText = string.IsNullOrWhiteSpace(section.IntroText)
+                    ? import.IntroText
+                    : section.IntroText.TrimEnd() + "\n\n" + import.IntroText;
+            foreach (var image in import.IntroImages) section.Images.Add(image);
+        }
+
+        var prefix = GetSectionPrefix(section);
+        foreach (var question in import.Questions)
+        {
+            question.Code = $"{prefix}{section.Questions.Count + 1}";
+            section.Questions.Add(question);
+        }
+
+        SelectedSection = section;
+        SelectedQuestion = import.Questions[0];
+        WorkspaceTabIndex = 1;
+        RefreshTotals();
+
+        var message = $"Πέρασε το θέμα {import.ItemId} της Τράπεζας στο {section.Title} " +
+                      $"({import.Questions.Count} υποερωτήματα, {PointsFormat.Format(import.TotalPoints)} μονάδες).";
+        StatusMessage = message;
+        return message;
     }
 
     private static void OpenAbout()
@@ -1262,6 +1658,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             RefreshGroupNames();
             if (PreviewGroupIndex >= Exam.GroupCount) PreviewGroupIndex = 0;
         }
+        if (e.PropertyName == nameof(ExamDocument.Kind)) EnsureProjectDefaults();
         RaiseDerivedExamProperties();
         InvalidatePreview();
     }
@@ -1274,6 +1671,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
         Raise(nameof(ExamSubtitle));
         Raise(nameof(HasGroups));
         Raise(nameof(GroupsSummary));
+        Raise(nameof(IsProject));
+        Raise(nameof(IsNotProject));
+        Raise(nameof(HasGradebookLink));
+        Raise(nameof(GradebookSummary));
+        Raise(nameof(GradebookAssessmentText));
+        Raise(nameof(CanPushToGradebook));
         Raise(nameof(ExportScopeLabel));
         Raise(nameof(WindowTitle));
     }

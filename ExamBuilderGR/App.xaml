@@ -381,6 +381,12 @@
                                                   ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
                                                   Margin="{TemplateBinding Padding}"
                                                   VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                                <!-- Πεδίο πληκτρολόγησης για επεξεργάσιμες λίστες (IsEditable). -->
+                                <TextBox x:Name="PART_EditableTextBox" Style="{x:Null}" Visibility="Collapsed"
+                                         Background="Transparent" BorderThickness="0" Margin="7,0,30,0" Padding="2,0"
+                                         VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}"
+                                         CaretBrush="{TemplateBinding Foreground}" SelectionBrush="{DynamicResource AccentBrush}"
+                                         IsReadOnly="{TemplateBinding IsReadOnly}" FontSize="{TemplateBinding FontSize}"/>
                                 <Popup x:Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
                                        AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
                                     <Grid x:Name="DropDown" SnapsToDevicePixels="True"
@@ -399,6 +405,10 @@
                                 </Trigger>
                                 <Trigger Property="HasItems" Value="False">
                                     <Setter TargetName="DropDown" Property="MinHeight" Value="80"/>
+                                </Trigger>
+                                <Trigger Property="IsEditable" Value="True">
+                                    <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/>
+                                    <Setter TargetName="ContentSite" Property="Visibility" Value="Hidden"/>
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>

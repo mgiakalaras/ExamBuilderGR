@@ -1,0 +1,321 @@
+<Window x:Class="ExamBuilderGR.Views.CalendarWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Ημερολόγιο διαγωνισμάτων" Height="820" Width="1340" MinHeight="600" MinWidth="1080"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource AppBackgroundBrush}">
+    <DockPanel>
+        <!-- ============ ΚΕΦΑΛΙΔΑ ============ -->
+        <Border DockPanel.Dock="Top" Background="{DynamicResource ToolbarBackgroundBrush}" Padding="18,12">
+            <Grid>
+                <StackPanel>
+                    <TextBlock Text="Ημερολόγιο διαγωνισμάτων" FontSize="19" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="SummaryText" Style="{StaticResource MutedText}" FontSize="11.5" Margin="0,2,0,0"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Style="{StaticResource ToolbarButton}" Click="New_Click" ToolTip="Νέο διαγώνισμα στο ημερολόγιο">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE710;"/>
+                            <TextBlock Text="Νέο" Margin="7,0,0,0" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="FromExamButton" Style="{StaticResource ToolbarButton}" Click="FromExam_Click"
+                            ToolTip="Προγραμμάτισε το διαγώνισμα που είναι ανοιχτό (τμήμα, μάθημα, ημερομηνία)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE8A5;"/>
+                            <TextBlock Text="Από το τρέχον διαγώνισμα" Margin="7,0,0,0" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource ToolbarButton}" Click="ExportIcs_Click"
+                            ToolTip="Όλα τα επόμενα διαγωνίσματα σε αρχείο ημερολογίου (.ics) για Outlook, Google ή κινητό">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE787;"/>
+                            <TextBlock Text="Εξαγωγή .ics" Margin="7,0,0,0" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        </StackPanel>
+                    </Button>
+                    <ToggleButton x:Name="SettingsToggle" Margin="6,0,0,0" Padding="10,6" Cursor="Hand"
+                                  Background="Transparent" BorderThickness="0" ToolTip="Προθεσμίες και τρόπος υπενθύμισης"
+                                  Checked="SettingsToggle_Changed" Unchecked="SettingsToggle_Changed">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xEA8F;"/>
+                            <TextBlock Text="Υπενθυμίσεις" Margin="7,0,0,0" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        </StackPanel>
+                    </ToggleButton>
+                </StackPanel>
+            </Grid>
+        </Border>
+        <Border DockPanel.Dock="Top" Height="2" Background="{DynamicResource AccentGradientBrush}" Opacity="0.9"/>
+
+        <!-- ============ ΓΡΑΜΜΗ ΚΑΤΑΣΤΑΣΗΣ ============ -->
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource ToolbarBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,10">
+            <Grid>
+                <TextBlock x:Name="StatusText" Style="{StaticResource MutedText}" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" Margin="0,0,140,0"/>
+                <Button HorizontalAlignment="Right" Content="Κλείσιμο" Style="{StaticResource SecondaryButton}" Click="Close_Click"/>
+            </Grid>
+        </Border>
+
+        <Grid Margin="14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="290"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="400"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- ============ ΑΡΙΣΤΕΡΑ: ΕΠΟΜΕΝΑ / ΡΥΘΜΙΣΕΙΣ ============ -->
+            <Border Style="{StaticResource PanelBorder}" Padding="12">
+                <Grid>
+                    <DockPanel x:Name="UpcomingPanel">
+                        <TextBlock DockPanel.Dock="Top" Text="ΕΠΟΜΕΝΑ" Style="{StaticResource OverlineText}" Margin="2,0,0,8"/>
+                        <TextBlock x:Name="UpcomingEmpty" DockPanel.Dock="Top" Style="{StaticResource MutedText}" TextWrapping="Wrap"
+                                   Text="Δεν υπάρχει προγραμματισμένο διαγώνισμα. Πάτα «Νέο» ή κάνε διπλό κλικ σε μια μέρα."/>
+                        <ListBox x:Name="UpcomingList" Background="Transparent" BorderThickness="0"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="UpcomingList_SelectionChanged">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Padding" Value="0"/>
+                                    <Setter Property="Margin" Value="0,0,0,6"/>
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="Card" Background="{DynamicResource PanelAltBackgroundBrush}" CornerRadius="8"
+                                                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="10,8" Cursor="Hand">
+                                                    <ContentPresenter/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Card" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <Grid>
+                                            <TextBlock Text="{Binding DateText}" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+                                            <TextBlock Text="{Binding DaysText}" HorizontalAlignment="Right" FontSize="11"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                        </Grid>
+                                        <TextBlock Text="{Binding Title}" FontSize="13.5" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <TextBlock Text="{Binding NotifyText}" FontSize="11" Margin="0,3,0,0" TextWrapping="Wrap"
+                                                   Foreground="{Binding NotifyBrush}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+
+                    <ScrollViewer x:Name="SettingsPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock Text="ΥΠΕΝΘΥΜΙΣΕΙΣ" Style="{StaticResource OverlineText}" Margin="2,0,0,10"/>
+
+                            <TextBlock Text="Ειδοποίηση μαθητών (ημερομηνία + ύλη)" Style="{StaticResource FieldLabel}"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                                <TextBox x:Name="NotifyMonthsBox" Width="44" HorizontalContentAlignment="Center"/>
+                                <TextBlock Text="μήνες και" VerticalAlignment="Center" Margin="6,0"/>
+                                <TextBox x:Name="NotifyDaysBox" Width="44" HorizontalContentAlignment="Center"/>
+                                <TextBlock Text="μέρες πριν" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource MutedText}" FontSize="11" Margin="0,3,0,12" TextWrapping="Wrap"
+                                       Text="π.χ. 1 μήνας: διαγώνισμα 14/1 → ειδοποίηση έως 14/12."/>
+
+                            <TextBlock Text="Ετοιμασία ύλης / φωτοτυπιών ύλης" Style="{StaticResource FieldLabel}"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,5,0,12">
+                                <TextBox x:Name="PrepDaysBox" Width="44" HorizontalContentAlignment="Center"/>
+                                <TextBlock Text="μέρες πριν από την ειδοποίηση" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                            </StackPanel>
+
+                            <TextBlock Text="Φωτοτυπίες θεμάτων" Style="{StaticResource FieldLabel}"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,5,0,12">
+                                <TextBox x:Name="PrintDaysBox" Width="44" HorizontalContentAlignment="Center"/>
+                                <TextBlock Text="μέρες πριν από το διαγώνισμα" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                            </StackPanel>
+
+                            <TextBlock Text="Ώρα υπενθυμίσεων (και πρωινή της ημέρας)" Style="{StaticResource FieldLabel}"/>
+                            <TextBox x:Name="ReminderTimeBox" Width="70" HorizontalAlignment="Left" Margin="0,5,0,14"
+                                     HorizontalContentAlignment="Center"/>
+
+                            <CheckBox x:Name="WindowsNotificationsCheck" Style="{StaticResource SwitchCheckBox}"
+                                      Content="Ειδοποιήσεις Windows" Margin="0,0,0,4"/>
+                            <TextBlock x:Name="WindowsNote" Style="{StaticResource MutedText}" FontSize="11" Margin="0,0,0,12" TextWrapping="Wrap"/>
+
+                            <CheckBox x:Name="OutlookSyncCheck" Style="{StaticResource SwitchCheckBox}"
+                                      Content="Συγχρονισμός με Outlook" Margin="0,0,0,4"/>
+                            <TextBlock x:Name="OutlookNote" Style="{StaticResource MutedText}" FontSize="11" Margin="0,0,0,14" TextWrapping="Wrap"/>
+
+                            <Button Content="Αποθήκευση ρυθμίσεων" HorizontalAlignment="Left" Click="SaveSettings_Click"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <!-- ============ ΚΕΝΤΡΟ: ΜΗΝΑΣ ============ -->
+            <Border Grid.Column="1" Style="{StaticResource PanelBorder}" Padding="12" Margin="12,0">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource SmallIconButton}" Content="&#xE76B;" Click="PrevMonth_Click" ToolTip="Προηγούμενος μήνας"/>
+                            <TextBlock x:Name="MonthTitle" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       MinWidth="190" TextAlignment="Center"/>
+                            <Button Style="{StaticResource SmallIconButton}" Content="&#xE76C;" Click="NextMonth_Click" ToolTip="Επόμενος μήνας"/>
+                            <Button Content="Σήμερα" Style="{StaticResource CompactSecondaryButton}" Margin="10,0,0,0" Click="Today_Click"/>
+                        </StackPanel>
+                    </Grid>
+                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+                            <Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource AccentBrush}" Margin="0,0,5,0"/>
+                            <TextBlock Text="Διαγώνισμα" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,12,0"/>
+                            <Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource WarningBrush}" Margin="0,0,5,0"/>
+                            <TextBlock Text="Ειδοποίηση μαθητών" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,12,0"/>
+                            <Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource Accent2Brush}" Margin="0,0,5,0"/>
+                            <TextBlock Text="Ετοιμασία / φωτοτυπίες" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        </StackPanel>
+                    <UniformGrid x:Name="DayNames" DockPanel.Dock="Top" Columns="7" Margin="0,0,0,4"/>
+                    <UniformGrid x:Name="MonthGrid" Columns="7" Rows="6"/>
+                </DockPanel>
+            </Border>
+
+            <!-- ============ ΔΕΞΙΑ: ΣΤΟΙΧΕΙΑ ============ -->
+            <Border Grid.Column="2" Style="{StaticResource PanelBorder}">
+                <Grid>
+                    <TextBlock x:Name="EditorEmpty" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="18"
+                               TextAlignment="Center" VerticalAlignment="Center"
+                               Text="Διάλεξε ένα διαγώνισμα από τη λίστα ή το ημερολόγιο, ή κάνε διπλό κλικ σε μια μέρα για νέο."/>
+                    <DockPanel x:Name="EditorPanel" Visibility="Collapsed">
+                        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="12,10">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Style="{StaticResource DangerIconButton}" Content="&#xE74D;" Click="Delete_Click"
+                                            ToolTip="Διαγραφή από το ημερολόγιο"/>
+                                    <Button Style="{StaticResource SmallIconButton}" Content="&#xE8C8;" Click="CopyAnnouncement_Click"
+                                            ToolTip="Αντιγραφή ανακοίνωσης για τους μαθητές (ημερομηνία + ύλη)"/>
+                                    <Button x:Name="OpenExamButton" Style="{StaticResource SmallIconButton}" Content="&#xE8E5;"
+                                            Click="OpenExam_Click" ToolTip="Άνοιγμα του συνδεδεμένου διαγωνίσματος"/>
+                                </StackPanel>
+                                <Button HorizontalAlignment="Right" Content="Αποθήκευση" MinWidth="120" Click="Save_Click"/>
+                            </Grid>
+                        </Border>
+
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16,14">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Τμήμα" Style="{StaticResource FieldLabel}"/>
+                                        <ComboBox x:Name="SectionCombo" IsEditable="True" Margin="0,5,0,12"
+                                                  Text="{Binding Section, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Μάθημα" Style="{StaticResource FieldLabel}"/>
+                                        <ComboBox x:Name="CourseCombo" IsEditable="True" Margin="0,5,0,12"
+                                                  Text="{Binding Course, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="70"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Είδος" Style="{StaticResource FieldLabel}"/>
+                                        <ComboBox x:Name="KindCombo" Margin="0,5,0,12" SelectedItem="{Binding Kind}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Ημερομηνία" Style="{StaticResource FieldLabel}"/>
+                                        <DatePicker Margin="0,5,0,12" SelectedDate="{Binding Date}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4">
+                                        <TextBlock Text="Ώρα" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox Margin="0,5,0,12" HorizontalContentAlignment="Center"
+                                                 Text="{Binding Time, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Border x:Name="MovePanel" Visibility="Collapsed" Background="{DynamicResource AccentSoftBrush}"
+                                        CornerRadius="8" Padding="10" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock x:Name="MoveText" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <TextBlock Text="Λόγος μετάθεσης (προαιρετικό)" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                                        <TextBox x:Name="MoveReasonBox" Margin="0,5,0,0"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <TextBlock Text="Ειδοποίηση μαθητών έως" Style="{StaticResource FieldLabel}"/>
+                                <Grid Margin="0,5,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <DatePicker SelectedDate="{Binding NotifyBy}"/>
+                                    <Button Grid.Column="1" Style="{StaticResource SmallIconButton}" Content="&#xE72C;" Margin="6,0,0,0"
+                                            Click="ResetNotifyBy_Click" ToolTip="Ξανά με βάση τις ρυθμίσεις (π.χ. 1 μήνα πριν)"/>
+                                </Grid>
+                                <TextBlock x:Name="NotifyHint" Style="{StaticResource MutedText}" FontSize="11" Margin="0,0,0,10" TextWrapping="Wrap"/>
+
+                                <CheckBox Style="{StaticResource SwitchCheckBox}" Content="Ειδοποιήθηκαν οι μαθητές και έχουν την ύλη"
+                                          IsChecked="{Binding StudentsNotified}" Margin="0,0,0,8"/>
+                                <CheckBox Style="{StaticResource SwitchCheckBox}" Content="Έτοιμες οι φωτοτυπίες των θεμάτων"
+                                          IsChecked="{Binding CopiesReady}" Margin="0,0,0,14"/>
+
+                                <TextBlock Text="Ύλη" Style="{StaticResource FieldLabel}"/>
+                                <TextBox Margin="0,5,0,12" MinHeight="110" AcceptsReturn="True" TextWrapping="Wrap"
+                                         VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                                         Text="{Binding Syllabus, UpdateSourceTrigger=PropertyChanged}"/>
+
+                                <TextBlock Text="Σημειώσεις" Style="{StaticResource FieldLabel}"/>
+                                <TextBox Margin="0,5,0,14" MinHeight="54" AcceptsReturn="True" TextWrapping="Wrap"
+                                         VerticalContentAlignment="Top" Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}"/>
+
+                                <TextBlock Text="ΥΠΕΝΘΥΜΙΣΕΙΣ" Style="{StaticResource OverlineText}" Margin="0,0,0,6"/>
+                                <ItemsControl x:Name="RemindersList" Margin="0,0,0,12">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,0,0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="112"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding When}" Foreground="{Binding Brush}" FontWeight="SemiBold"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Label}" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <StackPanel x:Name="HistoryPanel">
+                                    <TextBlock Text="ΜΕΤΑΘΕΣΕΙΣ" Style="{StaticResource OverlineText}" Margin="0,0,0,6"/>
+                                    <ItemsControl x:Name="HistoryList">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,4"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

@@ -89,7 +89,7 @@ public sealed class ExamDocumentRenderer
         foreach (var groupIndex in indexes)
         {
             var variant = ExamVariantService.CreateVariant(exam, groupIndex);
-            var groupLabel = exam.GroupCount > 1 ? ExamVariantService.GetGroupLabel(groupIndex) : null;
+            var groupLabel = exam.GroupCount > 1 && !exam.IsProject ? ExamVariantService.GetGroupLabel(groupIndex) : null;
             var document = answerKey
                 ? CreateKeyDocument(variant, school, pageWidth, pageHeight, pagePadding, groupLabel)
                 : CreateStudentDocument(variant, school, pageWidth, pageHeight, pagePadding, groupLabel);
@@ -124,6 +124,15 @@ public sealed class ExamDocumentRenderer
         var contentWidth = GetContentWidth(pageWidth, pagePadding);
 
         AddHeader(document, exam, school, contentWidth, isAnswerKey: false, groupLabel);
+
+        if (exam.IsProject)
+        {
+            AddProjectDetails(document, exam, contentWidth);
+            AddProjectBody(document, exam, contentWidth, evaluationSheet: false);
+            AddFinalGradeAndSignature(document, exam, school, contentWidth);
+            return document;
+        }
+
         AddStudentDetails(document, exam, contentWidth);
 
         if (!string.IsNullOrWhiteSpace(exam.Instructions))
@@ -139,6 +148,7 @@ public sealed class ExamDocumentRenderer
         foreach (var section in exam.Sections)
             AddStudentSection(document, section, contentWidth);
 
+        AddSourceAttribution(document, exam);
         AddFinalGradeAndSignature(document, exam, school, contentWidth);
         return document;
     }
@@ -155,6 +165,14 @@ public sealed class ExamDocumentRenderer
         var contentWidth = GetContentWidth(pageWidth, pagePadding);
 
         AddHeader(document, exam, school, contentWidth, isAnswerKey: true, groupLabel);
+
+        if (exam.IsProject)
+        {
+            AddProjectDetails(document, exam, contentWidth);
+            AddProjectBody(document, exam, contentWidth, evaluationSheet: true);
+            return document;
+        }
+
         document.Blocks.Add(new Paragraph(new Run(
             "Το παρόν αρχείο προορίζεται για τον/την εκπαιδευτικό και περιλαμβάνει τις απαντήσεις που έχουν καταχωριστεί στην εφαρμογή."))
         {
@@ -228,7 +246,9 @@ public sealed class ExamDocumentRenderer
             Margin = new Thickness(0, 10, 0, 10)
         }));
 
-        var title = isAnswerKey ? $"ΚΛΕΙΔΙ ΛΥΣΕΩΝ — {exam.Title}" : exam.Title;
+        var title = !isAnswerKey
+            ? exam.Title
+            : exam.IsProject ? $"ΦΥΛΛΟ ΑΞΙΟΛΟΓΗΣΗΣ — {exam.Title}" : $"ΚΛΕΙΔΙ ΛΥΣΕΩΝ — {exam.Title}";
         document.Blocks.Add(CenteredParagraph(title, 14, FontWeights.Bold,
             new Thickness(0, 0, 0, string.IsNullOrWhiteSpace(groupLabel) ? 10 : 2)));
 
@@ -372,6 +392,142 @@ public sealed class ExamDocumentRenderer
 
         document.Blocks.Add(table);
     }
+
+    // ------------------------------------------------------------------ εργασία τετραμήνου
+
+    private static void AddProjectDetails(FlowDocument document, ExamDocument exam, double contentWidth)
+    {
+        var table = new Table { CellSpacing = 0, Margin = new Thickness(0, 0, 0, 8) };
+        table.Columns.Add(new TableColumn { Width = new GridLength(contentWidth * 0.62d) });
+        table.Columns.Add(new TableColumn { Width = new GridLength(contentWidth * 0.38d) });
+        var group = new TableRowGroup();
+        table.RowGroups.Add(group);
+
+        group.Rows.Add(CreateFullWidthRow("Ονοματεπώνυμο: ________________________________________________"));
+        group.Rows.Add(CreateTwoCellRow(
+            $"Μάθημα: {exam.Subject}     Τάξη: {exam.Grade}     Τμήμα: {(string.IsNullOrWhiteSpace(exam.ClassSection) ? "__________" : exam.ClassSection)}",
+            $"Ανάθεση: {exam.ExamDate:dd/MM/yyyy}"));
+        group.Rows.Add(CreateTwoCellRow(
+            exam.Gradebook?.TermNumber is int term ? $"{term}ο τετράμηνο" : string.Empty,
+            exam.ProjectDueDate is DateTime due ? $"Παράδοση έως: {due:dd/MM/yyyy}" : "Παράδοση έως: __________"));
+        document.Blocks.Add(table);
+    }
+
+    /// <summary>
+    /// Σώμα εργασίας: θέμα, οδηγίες, παραδοτέα και ρουμπρίκα. Στο φύλλο αξιολόγησης (για τον
+    /// εκπαιδευτικό) η ρουμπρίκα έχει στήλη βαθμού και χώρο για σχόλια.
+    /// </summary>
+    private static void AddProjectBody(FlowDocument document, ExamDocument exam, double contentWidth, bool evaluationSheet)
+    {
+        AddProjectHeading(document, "Θέμα εργασίας");
+        document.Blocks.Add(new Paragraph(new Run(string.IsNullOrWhiteSpace(exam.ProjectTopic) ? "—" : exam.ProjectTopic.Trim()))
+        {
+            FontSize = 10.5,
+            Margin = new Thickness(0, 0, 0, 6),
+            Foreground = PrintTextBrush
+        });
+
+        if (!evaluationSheet && !string.IsNullOrWhiteSpace(exam.Instructions))
+        {
+            AddProjectHeading(document, "Οδηγίες");
+            document.Blocks.Add(new Paragraph(new Run(exam.Instructions.Trim()))
+            {
+                FontSize = 10,
+                Margin = new Thickness(0, 0, 0, 6),
+                Foreground = PrintTextBrush
+            });
+        }
+
+        var deliverables = exam.ProjectDeliverables
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(line => line.TrimStart('-', '•', '*', ' '))
+            .Where(line => line.Length > 0)
+            .ToList();
+        if (deliverables.Count > 0)
+        {
+            AddProjectHeading(document, "Τι παραδίδεις");
+            var list = new List { MarkerStyle = TextMarkerStyle.Disc, Margin = new Thickness(18, 0, 0, 6), FontSize = 10 };
+            foreach (var item in deliverables) list.ListItems.Add(new ListItem(new Paragraph(new Run(item)) { Margin = new Thickness(0, 1, 0, 1) }));
+            document.Blocks.Add(list);
+        }
+
+        if (exam.ProjectDueDate is DateTime due && !evaluationSheet)
+        {
+            document.Blocks.Add(new Paragraph(new Run($"Προθεσμία παράδοσης: {due:dddd dd/MM/yyyy}"))
+            {
+                FontSize = 10.5,
+                FontWeight = FontWeights.Bold,
+                Margin = new Thickness(0, 2, 0, 8)
+            });
+        }
+
+        AddProjectHeading(document, evaluationSheet ? "Βαθμολόγηση" : "Πώς θα αξιολογηθεί");
+        var table = new Table { CellSpacing = 0, Margin = new Thickness(0, 2, 0, 6) };
+        table.Columns.Add(new TableColumn { Width = new GridLength(contentWidth * 0.62d) });
+        table.Columns.Add(new TableColumn { Width = new GridLength(contentWidth * 0.17d) });
+        table.Columns.Add(new TableColumn { Width = new GridLength(contentWidth * 0.21d) });
+        var group = new TableRowGroup();
+        table.RowGroups.Add(group);
+
+        var header = new TableRow { Background = SoftBackgroundBrush };
+        header.Cells.Add(CreateStructuredCell("Κριτήριο", FontWeights.Bold));
+        header.Cells.Add(CreateStructuredCell("Μονάδες", FontWeights.Bold, TextAlignment.Center));
+        header.Cells.Add(CreateStructuredCell("Βαθμός", FontWeights.Bold, TextAlignment.Center));
+        group.Rows.Add(header);
+
+        foreach (var criterion in exam.Rubric)
+        {
+            var row = new TableRow();
+            var paragraph = new Paragraph { Margin = new Thickness(0, 2, 4, 2), FontSize = 9.5, Foreground = PrintTextBrush };
+            paragraph.Inlines.Add(new Bold(new Run(criterion.Name)));
+            if (!string.IsNullOrWhiteSpace(criterion.Description))
+            {
+                paragraph.Inlines.Add(new LineBreak());
+                paragraph.Inlines.Add(new Run(criterion.Description) { Foreground = Brushes.DimGray, FontSize = 9 });
+            }
+            row.Cells.Add(new TableCell(paragraph) { BorderBrush = LineBrush, BorderThickness = new Thickness(0.5), Padding = new Thickness(5, 4, 5, 4) });
+            row.Cells.Add(CreateStructuredCell(PointsFormat.Format(criterion.Points), null, TextAlignment.Center));
+            row.Cells.Add(CreateStructuredCell(string.Empty));
+            group.Rows.Add(row);
+        }
+
+        var totalRow = new TableRow { Background = SoftBackgroundBrush };
+        totalRow.Cells.Add(CreateStructuredCell("Σύνολο", FontWeights.Bold, TextAlignment.Right));
+        totalRow.Cells.Add(CreateStructuredCell($"{PointsFormat.Format(exam.TotalPoints)} / {exam.MaxPoints}", FontWeights.Bold, TextAlignment.Center));
+        totalRow.Cells.Add(CreateStructuredCell(string.Empty));
+        group.Rows.Add(totalRow);
+        document.Blocks.Add(table);
+
+        if (evaluationSheet)
+        {
+            document.Blocks.Add(new Paragraph(new Run("Ονοματεπώνυμο μαθητή/τριας: ________________________________     Ημερομηνία παράδοσης: ____________"))
+            {
+                FontSize = 9.5,
+                Margin = new Thickness(0, 10, 0, 6)
+            });
+            AddProjectHeading(document, "Σχόλια");
+            for (var line = 0; line < 6; line++)
+            {
+                document.Blocks.Add(new Paragraph(new Run(" "))
+                {
+                    FontSize = 1,
+                    LineHeight = AnswerLineHeight,
+                    Margin = new Thickness(0),
+                    BorderBrush = LineBrush,
+                    BorderThickness = new Thickness(0, 0, 0, 0.6)
+                });
+            }
+        }
+    }
+
+    private static void AddProjectHeading(FlowDocument document, string text) =>
+        document.Blocks.Add(new Paragraph(new Run(text))
+        {
+            FontSize = 11,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(0, 8, 0, 3),
+            KeepWithNext = true
+        });
 
     private static TableRow CreateFullWidthRow(string text)
     {
@@ -1020,9 +1176,40 @@ public sealed class ExamDocumentRenderer
                     AddQuestionSpacer(document);
                     break;
             }
+
+            if (!string.IsNullOrWhiteSpace(question.Source))
+            {
+                document.Blocks.Add(new Paragraph(new Run($"Πηγή: {question.Source}"))
+                {
+                    FontSize = 8.5,
+                    FontStyle = FontStyles.Italic,
+                    Foreground = Brushes.DimGray,
+                    Margin = new Thickness(0, 0, 0, 6)
+                });
+            }
         }
 
         AddImageBlocks(document, section.Images, ExamImagePlacement.EndOfItem, contentWidth, answerKey: true);
+    }
+
+    /// <summary>
+    /// Υποχρεωτική αναφορά πηγής όταν το διαγώνισμα περιέχει θέματα από την Τράπεζα Θεμάτων του ΙΕΠ.
+    /// </summary>
+    private static void AddSourceAttribution(FlowDocument document, ExamDocument exam)
+    {
+        var usesTrapeza = exam.Sections.Any(section =>
+            section.Questions.Any(question => question.Source.Contains("Τράπεζα", StringComparison.OrdinalIgnoreCase)));
+        if (!usesTrapeza) return;
+
+        document.Blocks.Add(new Paragraph(new Run(
+            "Ορισμένα θέματα προέρχονται από την Τράπεζα Θεμάτων Διαβαθμισμένης Δυσκολίας του Ινστιτούτου " +
+            "Εκπαιδευτικής Πολιτικής (Ι.Ε.Π.), trapeza.iep.edu.gr."))
+        {
+            FontSize = 7.5,
+            FontStyle = FontStyles.Italic,
+            Foreground = Brushes.DimGray,
+            Margin = new Thickness(0, 10, 0, 0)
+        });
     }
 
     private static Paragraph AnswerParagraph(string text) => new(new Run(text))

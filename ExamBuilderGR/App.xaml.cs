@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Markup;
 using ExamBuilderGR.Services;
+using Microsoft.Toolkit.Uwp.Notifications;
 
 namespace ExamBuilderGR;
 
@@ -20,6 +21,26 @@ public partial class App : Application
             new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(PointsFormat.Greek.IetfLanguageTag)));
 
         ThemeManager.RegisterWindowHook();
+    }
+
+    /// <summary>Η εφαρμογή άνοιξε από υπενθύμιση: δείχνει κατευθείαν το ημερολόγιο.</summary>
+    public static bool OpenCalendarOnStart { get; private set; }
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        if (e.Args.Contains(ReminderAgent.Argument))
+        {
+            // Αθόρυβος φύλακας υπενθυμίσεων: χωρίς κύριο παράθυρο.
+            StartupUri = null;
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            base.OnStartup(e);
+            ReminderAgent.Run(this);
+            return;
+        }
+
+        OpenCalendarOnStart = e.Args.Contains(ReminderAgent.CalendarArgument) ||
+                              ToastNotificationManagerCompat.WasCurrentProcessToastActivated();
+        base.OnStartup(e);
     }
 
     /// <summary>

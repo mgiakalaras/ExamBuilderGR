@@ -1,0 +1,202 @@
+<Window x:Class="ExamBuilderGR.Views.TrapezaWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Τράπεζα Θεμάτων ΙΕΠ" Height="820" Width="1360" MinHeight="620" MinWidth="1080"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource AppBackgroundBrush}">
+    <DockPanel>
+        <!-- Κεφαλίδα -->
+        <Border DockPanel.Dock="Top" Background="{DynamicResource ToolbarBackgroundBrush}" Padding="18,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Τράπεζα Θεμάτων" FontSize="19" FontWeight="SemiBold"/>
+                    <TextBlock Style="{StaticResource MutedText}" FontSize="11.5" Margin="0,2,0,0"
+                               Text="Τράπεζα Θεμάτων Διαβαθμισμένης Δυσκολίας του Ι.Ε.Π. · trapeza.iep.edu.gr · τα αρχεία κατεβαίνουν μόνο από σύνδεση στην Ελλάδα"/>
+                </StackPanel>
+                <Button Grid.Column="1" Style="{StaticResource IconButton}" Content="&#xE72C;" Click="Refresh_Click"
+                        ToolTip="Ανανέωση από την Τράπεζα"/>
+            </Grid>
+        </Border>
+        <Border DockPanel.Dock="Top" Height="2" Background="{DynamicResource AccentGradientBrush}" Opacity="0.9"/>
+
+        <!-- Κάτω γραμμή -->
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource ToolbarBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,9">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="StatusText" Style="{StaticResource MutedText}" VerticalAlignment="Center"
+                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                <Button Grid.Column="1" Content="Κλείσιμο" Style="{StaticResource SecondaryButton}" Click="Close_Click"/>
+            </Grid>
+        </Border>
+
+        <Grid Margin="14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="290"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="430"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- ============ Φίλτρα ============ -->
+            <Border Style="{StaticResource PanelBorder}" Padding="14">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Text="ΑΝΑΖΗΤΗΣΗ" Style="{StaticResource OverlineText}" Margin="0,0,0,10"/>
+
+                        <TextBlock Text="Τύπος σχολείου" Style="{StaticResource FieldLabel}"/>
+                        <ComboBox x:Name="TypeCombo" DisplayMemberPath="Name" Margin="0,5,0,10" SelectionChanged="TypeCombo_SelectionChanged"/>
+
+                        <TextBlock Text="Τάξη" Style="{StaticResource FieldLabel}"/>
+                        <ComboBox x:Name="ClassCombo" DisplayMemberPath="Name" Margin="0,5,0,10" SelectionChanged="ClassCombo_SelectionChanged"/>
+
+                        <TextBlock Text="Μάθημα" Style="{StaticResource FieldLabel}"/>
+                        <ComboBox x:Name="LessonCombo" DisplayMemberPath="Name" Margin="0,5,0,10" SelectionChanged="LessonCombo_SelectionChanged"/>
+
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="110"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,8,0">
+                                <TextBlock Text="Κωδικός / λέξη" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="SearchBox" Margin="0,5,0,0" TextChanged="Filters_Changed"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Θέμα" Style="{StaticResource FieldLabel}"/>
+                                <ComboBox x:Name="QuestionNumberCombo" Margin="0,5,0,0" SelectionChanged="Filters_Changed"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid>
+                            <TextBlock Text="Ύλη (προαιρετικά)" Style="{StaticResource FieldLabel}"/>
+                            <Button Content="Καθαρισμός" HorizontalAlignment="Right" Padding="6,1" Margin="0"
+                                    Style="{StaticResource ToolbarButton}" FontSize="11" Click="ClearMaterial_Click"/>
+                        </Grid>
+                    </StackPanel>
+
+                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="7" Margin="0,6,0,0"
+                            Background="{DynamicResource InputBackgroundBrush}">
+                        <ListBox x:Name="MaterialList" ScrollViewer.HorizontalScrollBarVisibility="Disabled" Padding="2">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                    <Setter Property="Padding" Value="6,4"/>
+                                    <Setter Property="Margin" Value="0"/>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <CheckBox IsChecked="{Binding IsChecked}" Checked="Material_Changed" Unchecked="Material_Changed">
+                                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontSize="11.5"/>
+                                    </CheckBox>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
+                </DockPanel>
+            </Border>
+
+            <!-- ============ Θέματα ============ -->
+            <Border Grid.Column="2" Style="{StaticResource PanelBorder}" Padding="0">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Padding="14,10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+                        <TextBlock x:Name="ResultsHeader" FontWeight="SemiBold" Text="Διάλεξε μάθημα"/>
+                    </Border>
+                    <Grid>
+                        <ListBox x:Name="ItemsList" SelectionChanged="ItemsList_SelectionChanged" Padding="6"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="70"/>
+                                            <ColumnDefinition Width="72"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Id}" FontWeight="SemiBold" FontFamily="Consolas"/>
+                                        <Border Grid.Column="1" Style="{StaticResource Pill}" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                            <TextBlock Text="{Binding QuestionLabel}" FontSize="11" FontWeight="SemiBold"/>
+                                        </Border>
+                                        <TextBlock Grid.Column="2" Text="{Binding MaterialText}" Style="{StaticResource MutedText}" FontSize="11.5"
+                                                   TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" Margin="8,0"/>
+                                        <TextBlock Grid.Column="3" Text="{Binding DisplayDate}" Style="{StaticResource MutedText}" FontSize="11"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="EmptyText" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Style="{StaticResource MutedText}" Visibility="Collapsed"/>
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <!-- ============ Προεπισκόπηση και πέρασμα ============ -->
+            <Border Grid.Column="4" Style="{StaticResource PanelBorder}" Padding="0">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Padding="12,8" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+                        <Grid>
+                            <TextBlock x:Name="PreviewTitle" FontWeight="SemiBold" VerticalAlignment="Center" Text="Προεπισκόπηση"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <RadioButton x:Name="ShowStatementRadio" Content="Εκφώνηση" IsChecked="True" Margin="0,0,14,0"
+                                             Checked="PreviewKind_Changed"/>
+                                <RadioButton x:Name="ShowSolutionRadio" Content="Απάντηση" Checked="PreviewKind_Changed"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Border DockPanel.Dock="Bottom" Padding="14,12" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                            Background="{DynamicResource PanelAltBackgroundBrush}" CornerRadius="0,0,10,10">
+                        <StackPanel>
+                            <TextBlock Text="Πώς να περάσει" Style="{StaticResource FieldLabel}"/>
+                            <RadioButton x:Name="ModeTextRadio" Margin="0,7,0,0" IsChecked="True"
+                                         Content="Κείμενο + εικόνες (επεξεργάσιμο, σε υποερωτήματα)"/>
+                            <RadioButton x:Name="ModeImageRadio" Margin="0,6,0,0" Content="Ακριβώς όπως το PDF (εικόνα)"/>
+
+                            <TextBlock Text="Πού" Style="{StaticResource FieldLabel}" Margin="0,12,0,0"/>
+                            <RadioButton x:Name="TargetNewRadio" Margin="0,7,0,0" IsChecked="True" Content="Ως νέο θέμα στο διαγώνισμα"/>
+                            <RadioButton x:Name="TargetSelectedRadio" Margin="0,6,0,0"/>
+
+                            <CheckBox x:Name="IncludeSolutionCheck" Margin="0,12,0,0" IsChecked="True"
+                                      Content="Ενδεικτική απάντηση στο κλειδί λύσεων"/>
+
+                            <Button x:Name="ImportButton" Margin="0,14,0,0" Padding="13,9" HorizontalAlignment="Stretch"
+                                    Click="Import_Click" IsEnabled="False">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE896;"/>
+                                    <TextBlock Text="Πέρασμα στο διαγώνισμα" Margin="8,0,0,0"
+                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid Background="{DynamicResource PreviewCanvasBrush}">
+                        <ScrollViewer x:Name="PreviewScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl x:Name="PreviewPages" Margin="10">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="White" Margin="0,0,0,10" Padding="6" CornerRadius="4">
+                                            <Image Source="{Binding}" Stretch="Uniform" StretchDirection="DownOnly"
+                                                   RenderOptions.BitmapScalingMode="HighQuality"/>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <TextBlock x:Name="PreviewMessage" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                                   Style="{StaticResource MutedText}" Margin="20" Text="Διάλεξε ένα θέμα από τη λίστα."/>
+                    </Grid>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

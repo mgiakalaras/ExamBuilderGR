@@ -14,11 +14,17 @@ public sealed class ExamValidationService
 
         AddRequired(issues, school.SchoolName, "Ρυθμίσεις σχολείου", "Δεν έχει οριστεί ονομασία σχολείου.");
         AddRequired(issues, school.TeacherName, "Ρυθμίσεις σχολείου", "Δεν έχει οριστεί ονοματεπώνυμο καθηγητή.", ValidationSeverity.Warning);
-        if (school.ShowSchoolLogo && !string.IsNullOrWhiteSpace(school.SchoolLogoPath) && !File.Exists(school.SchoolLogoPath))
+        if (school.ShowSchoolLogo && !string.IsNullOrWhiteSpace(school.SchoolLogoPath) && !File.Exists(AppPaths.FromStoredPath(school.SchoolLogoPath)))
             issues.Add(Warning("Ρυθμίσεις σχολείου", "Το αρχείο λογοτύπου του σχολείου δεν βρέθηκε."));
         AddRequired(issues, exam.Title, "Στοιχεία διαγωνίσματος", "Δεν έχει οριστεί τίτλος διαγωνίσματος.");
         AddRequired(issues, exam.Subject, "Στοιχεία διαγωνίσματος", "Δεν έχει οριστεί μάθημα.");
         AddRequired(issues, exam.Grade, "Στοιχεία διαγωνίσματος", "Δεν έχει οριστεί τάξη.", ValidationSeverity.Warning);
+
+        if (exam.IsProject)
+        {
+            ValidateProject(issues, exam);
+            return issues;
+        }
 
         if (exam.Sections.Count == 0)
         {
@@ -221,6 +227,42 @@ public sealed class ExamValidationService
                 issues.Add(Warning(location,
                     $"Η ομάδα εικόνων {group.Key.RowGroup} περιέχει μόνο μία εικόνα. Πρόσθεσε δεύτερη εικόνα στην ίδια ομάδα ή επίλεξε «Μόνη της»."));
             }
+        }
+    }
+
+    private static void ValidateProject(ICollection<ValidationIssue> issues, ExamDocument exam)
+    {
+        const string location = "Εργασία τετραμήνου";
+        AddRequired(issues, exam.ProjectTopic, location, "Δεν έχει γραφτεί το θέμα της εργασίας.");
+        if (exam.ProjectDueDate is null)
+            issues.Add(Warning(location, "Δεν έχει οριστεί προθεσμία παράδοσης."));
+        else if (exam.ProjectDueDate.Value.Date < DateTime.Today)
+            issues.Add(Warning(location, "Η προθεσμία παράδοσης έχει ήδη περάσει."));
+
+        if (exam.Rubric.Count == 0)
+        {
+            issues.Add(Error(location, "Η ρουμπρίκα δεν έχει κριτήρια."));
+        }
+        else
+        {
+            if (exam.Rubric.Any(c => string.IsNullOrWhiteSpace(c.Name)))
+                issues.Add(Warning(location, "Υπάρχει κριτήριο χωρίς όνομα."));
+            if (exam.Rubric.Any(c => c.Points <= 0))
+                issues.Add(Warning(location, "Υπάρχει κριτήριο με μηδέν μονάδες."));
+        }
+
+        if (exam.TotalPoints != exam.MaxPoints)
+            issues.Add(Error("Βαθμολογία",
+                $"Το σύνολο της ρουμπρίκας είναι {PointsFormat.Format(exam.TotalPoints)}/{exam.MaxPoints}."));
+
+        if (issues.Count == 0)
+        {
+            issues.Add(new ValidationIssue
+            {
+                Severity = ValidationSeverity.Information,
+                Location = "Προέλεγχος",
+                Message = "Η εργασία είναι έτοιμη για εκτύπωση ή PDF."
+            });
         }
     }
 

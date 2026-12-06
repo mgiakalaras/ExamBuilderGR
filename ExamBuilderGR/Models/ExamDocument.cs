@@ -2,6 +2,7 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Text.Json.Serialization;
 
 namespace ExamBuilderGR.Models;
 
@@ -19,10 +20,17 @@ public sealed class ExamDocument : INotifyPropertyChanged
     private int _maxPoints = 100;
     private int _groupCount = 1;
     private ObservableCollection<ExamSection> _sections = new();
+    private AssessmentKind _kind = AssessmentKind.Exam;
+    private GradebookLink? _gradebook;
+    private string _projectTopic = string.Empty;
+    private string _projectDeliverables = string.Empty;
+    private DateTime? _projectDueDate;
+    private ObservableCollection<RubricCriterion> _rubric = new();
 
     public ExamDocument()
     {
         _sections.CollectionChanged += OnSectionsChanged;
+        WireRubric(_rubric);
     }
 
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -53,7 +61,47 @@ public sealed class ExamDocument : INotifyPropertyChanged
 
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public DateTime UpdatedAt { get; set; } = DateTime.Now;
-    public decimal TotalPoints => Sections.Sum(s => s.TotalPoints);
+    /// <summary>Σε εργασία τετραμήνου οι μονάδες είναι το άθροισμα της ρουμπρίκας.</summary>
+    public decimal TotalPoints => IsProject ? Rubric.Sum(c => c.Points) : Sections.Sum(s => s.TotalPoints);
+
+    /// <summary>Είδος αξιολόγησης (διαγώνισμα, τεστ, εργασία τετραμήνου, γραπτή εξέταση).</summary>
+    public AssessmentKind Kind
+    {
+        get => _kind;
+        set
+        {
+            if (_kind == value) return;
+            Set(ref _kind, value);
+            Raise(nameof(IsProject));
+            RefreshTotal();
+        }
+    }
+
+    [JsonIgnore]
+    public bool IsProject => Kind == AssessmentKind.Project;
+
+    /// <summary>Σύνδεση με ανάθεση και τετράμηνο του GradeBook GR (προαιρετική).</summary>
+    public GradebookLink? Gradebook { get => _gradebook; set => Set(ref _gradebook, value); }
+
+    // ---------------- Εργασία τετραμήνου
+
+    public string ProjectTopic { get => _projectTopic; set => Set(ref _projectTopic, value ?? string.Empty); }
+    public string ProjectDeliverables { get => _projectDeliverables; set => Set(ref _projectDeliverables, value ?? string.Empty); }
+    public DateTime? ProjectDueDate { get => _projectDueDate; set => Set(ref _projectDueDate, value); }
+
+    public ObservableCollection<RubricCriterion> Rubric
+    {
+        get => _rubric;
+        set
+        {
+            if (ReferenceEquals(_rubric, value)) return;
+            UnwireRubric(_rubric);
+            _rubric = value ?? new ObservableCollection<RubricCriterion>();
+            WireRubric(_rubric);
+            Raise();
+            RefreshTotal();
+        }
+    }
 
     /// <summary>
     /// Κλίμακα βαθμολογίας του διαγωνίσματος (π.χ. 100 ή 20). Παλαιότερα αρχεία χωρίς το πεδίο θεωρούνται /100.
@@ -73,6 +121,36 @@ public sealed class ExamDocument : INotifyPropertyChanged
     {
         UpdatedAt = DateTime.Now;
         RefreshTotal();
+    }
+
+    private void WireRubric(ObservableCollection<RubricCriterion> rubric)
+    {
+        rubric.CollectionChanged += OnRubricChanged;
+        foreach (var criterion in rubric) criterion.PropertyChanged += Criterion_PropertyChanged;
+    }
+
+    private void UnwireRubric(ObservableCollection<RubricCriterion> rubric)
+    {
+        rubric.CollectionChanged -= OnRubricChanged;
+        foreach (var criterion in rubric) criterion.PropertyChanged -= Criterion_PropertyChanged;
+    }
+
+    private void OnRubricChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.OldItems is not null)
+            foreach (RubricCriterion criterion in e.OldItems) criterion.PropertyChanged -= Criterion_PropertyChanged;
+        if (e.NewItems is not null)
+            foreach (RubricCriterion criterion in e.NewItems) criterion.PropertyChanged += Criterion_PropertyChanged;
+        UpdatedAt = DateTime.Now;
+        Raise(nameof(Rubric));
+        RefreshTotal();
+    }
+
+    private void Criterion_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        UpdatedAt = DateTime.Now;
+        Raise(nameof(Rubric));
+        if (e.PropertyName == nameof(RubricCriterion.Points)) RefreshTotal();
     }
 
     private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)

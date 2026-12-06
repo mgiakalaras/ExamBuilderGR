@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text.Json;
 
 namespace ExamBuilderGR.Services;
@@ -11,6 +11,14 @@ public sealed class AppSettings
     /// Από την 1.1.0 το προεπιλεγμένο θέμα είναι σκούρο. Η μετάβαση γίνεται μία φορά.
     /// </summary>
     public bool DarkThemeMigrationDone { get; set; }
+
+    /// <summary>Τελευταία επιλογή στην Τράπεζα Θεμάτων (τύπος σχολείου, τάξη, μάθημα).</summary>
+    public int? TrapezaTypeId { get; set; }
+    public int? TrapezaClassId { get; set; }
+    public int? TrapezaLessonId { get; set; }
+
+    /// <summary>Διαδρομή της βάσης του GradeBook GR, αν δεν είναι η προεπιλεγμένη (π.χ. φορητό GradeBook).</summary>
+    public string? GradebookDbPath { get; set; }
 }
 
 /// <summary>

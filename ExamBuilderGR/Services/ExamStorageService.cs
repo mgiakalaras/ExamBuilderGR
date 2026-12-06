@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -28,7 +28,7 @@ public sealed class ExamStorageService
 
     public ExamStorageService()
     {
-        RootFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "ExamBuilder GR");
+        RootFolder = AppPaths.DataRoot;
         ExamsFolder = Path.Combine(RootFolder, "Διαγωνίσματα");
         BackupsFolder = Path.Combine(RootFolder, "Αντίγραφα Ασφαλείας");
         SettingsFile = Path.Combine(RootFolder, "school-settings.json");

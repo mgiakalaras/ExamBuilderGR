@@ -15,6 +15,7 @@ public sealed class ExamQuestion : INotifyPropertyChanged
     private QuestionType _type = QuestionType.Development;
     private AnswerAreaType _answerAreaType = AnswerAreaType.Lines;
     private string _modelAnswer = string.Empty;
+    private string _source = string.Empty;
 
     // Legacy fields kept for backward compatibility with v0.7.1 and older files.
     private string _fillBlankAnswer = string.Empty;
@@ -58,6 +59,12 @@ public sealed class ExamQuestion : INotifyPropertyChanged
     public QuestionType Type { get => _type; set => Set(ref _type, value); }
     public AnswerAreaType AnswerAreaType { get => _answerAreaType; set => Set(ref _answerAreaType, value); }
     public string ModelAnswer { get => _modelAnswer; set => Set(ref _modelAnswer, value ?? string.Empty); }
+
+    /// <summary>
+    /// Πηγή του υποερωτήματος (π.χ. «Τράπεζα Θεμάτων ΙΕΠ · κωδ. 16275»). Εμφανίζεται στο κλειδί λύσεων
+    /// και, όταν υπάρχει, προσθέτει την υποχρεωτική αναφορά πηγής στο μαθητικό έντυπο.
+    /// </summary>
+    public string Source { get => _source; set => Set(ref _source, value ?? string.Empty); }
 
     /// <summary>
     /// Legacy single-answer field. It remains serializable so older .exam.json files can migrate.

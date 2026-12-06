@@ -42,6 +42,11 @@ public partial class MainWindow : Window
     {
         RebuildPreview();
         await _viewModel.CheckRecoveryAsync();
+
+        // Ο φύλακας υπενθυμίσεων ξεκινά αν υπάρχουν προγραμματισμένα διαγωνίσματα.
+        var schedule = ScheduleService.Load();
+        if (schedule.Entries.Count > 0) ReminderAgent.Apply(schedule.Settings);
+        if (App.OpenCalendarOnStart) _viewModel.OpenCalendarCommand.Execute(null);
     }
 
     // ---------------------------------------------------------------- μενού

@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ExamBuilderGR.Models;
@@ -13,9 +13,7 @@ public sealed class ExamTemplateService
 
     public ExamTemplateService()
     {
-        var rootFolder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-            "ExamBuilder GR");
+        var rootFolder = AppPaths.DataRoot;
         TemplatesFolder = Path.Combine(rootFolder, "Πρότυπα");
         Directory.CreateDirectory(TemplatesFolder);
     }
