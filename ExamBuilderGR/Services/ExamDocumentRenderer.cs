@@ -28,28 +28,25 @@ public sealed class ExamDocumentRenderer
     private static readonly Brush LineBrush = new SolidColorBrush(Color.FromRgb(156, 163, 175));
     private static readonly Brush SoftBackgroundBrush = new SolidColorBrush(Color.FromRgb(245, 247, 250));
 
-    public FlowDocument CreateDocument(ExamDocument exam, SchoolProfile school) =>
-        CreateStudentDocument(exam, school, DefaultPageWidth, DefaultPageHeight, DefaultPagePadding);
+    /// <summary>Μαθητικό έντυπο για την ομάδα <paramref name="groupIndex"/> (0 = Α).</summary>
+    public FlowDocument CreateDocument(ExamDocument exam, SchoolProfile school, int groupIndex = 0) =>
+        CreateGroupsDocument(exam, school, [groupIndex], answerKey: false,
+            DefaultPageWidth, DefaultPageHeight, DefaultPagePadding);
 
-    public FlowDocument CreateAnswerKeyDocument(ExamDocument exam, SchoolProfile school) =>
-        CreateKeyDocument(exam, school, DefaultPageWidth, DefaultPageHeight, DefaultPagePadding);
+    /// <summary>Κλειδί λύσεων για την ομάδα <paramref name="groupIndex"/> (0 = Α).</summary>
+    public FlowDocument CreateAnswerKeyDocument(ExamDocument exam, SchoolProfile school, int groupIndex = 0) =>
+        CreateGroupsDocument(exam, school, [groupIndex], answerKey: true,
+            DefaultPageWidth, DefaultPageHeight, DefaultPagePadding);
 
-    public bool PrintExam(ExamDocument exam, SchoolProfile school) =>
-        ShowPrintDialog(exam, school, answerKey: false, owner: null, exportPdf: false);
-
-    public bool ExportPdf(ExamDocument exam, SchoolProfile school, Window? owner = null) =>
-        ShowPrintDialog(exam, school, answerKey: false, owner: owner, exportPdf: true);
-
-    public bool PrintAnswerKey(ExamDocument exam, SchoolProfile school) =>
-        ShowPrintDialog(exam, school, answerKey: true, owner: null, exportPdf: false);
-
-    public bool ExportAnswerKeyPdf(ExamDocument exam, SchoolProfile school, Window? owner = null) =>
-        ShowPrintDialog(exam, school, answerKey: true, owner: owner, exportPdf: true);
-
-    private bool ShowPrintDialog(
+    /// <summary>
+    /// Εκτύπωση ή PDF για μία ή περισσότερες ομάδες. Με πολλές ομάδες δημιουργείται ένα ενιαίο
+    /// έγγραφο και κάθε ομάδα ξεκινά σε νέα σελίδα.
+    /// </summary>
+    public bool Print(
         ExamDocument exam,
         SchoolProfile school,
         bool answerKey,
+        IReadOnlyList<int> groupIndexes,
         Window? owner,
         bool exportPdf)
     {
@@ -73,8 +70,46 @@ public sealed class ExamDocumentRenderer
         var dialog = new PrintDialog();
         if (dialog.ShowDialog() != true) return false;
 
-        PrintWithDialog(dialog, exam, school, answerKey);
+        PrintWithDialog(dialog, exam, school, answerKey, groupIndexes);
         return true;
+    }
+
+    private static FlowDocument CreateGroupsDocument(
+        ExamDocument exam,
+        SchoolProfile school,
+        IReadOnlyList<int> groupIndexes,
+        bool answerKey,
+        double pageWidth,
+        double pageHeight,
+        Thickness pagePadding)
+    {
+        IReadOnlyList<int> indexes = groupIndexes.Count == 0 ? new[] { 0 } : groupIndexes;
+        FlowDocument? combined = null;
+
+        foreach (var groupIndex in indexes)
+        {
+            var variant = ExamVariantService.CreateVariant(exam, groupIndex);
+            var groupLabel = exam.GroupCount > 1 ? ExamVariantService.GetGroupLabel(groupIndex) : null;
+            var document = answerKey
+                ? CreateKeyDocument(variant, school, pageWidth, pageHeight, pagePadding, groupLabel)
+                : CreateStudentDocument(variant, school, pageWidth, pageHeight, pagePadding, groupLabel);
+
+            if (combined is null)
+            {
+                combined = document;
+                continue;
+            }
+
+            var blocks = document.Blocks.ToList();
+            document.Blocks.Clear();
+            for (var i = 0; i < blocks.Count; i++)
+            {
+                if (i == 0) blocks[i].BreakPageBefore = true;
+                combined.Blocks.Add(blocks[i]);
+            }
+        }
+
+        return combined!;
     }
 
     private static FlowDocument CreateStudentDocument(
@@ -82,12 +117,13 @@ public sealed class ExamDocumentRenderer
         SchoolProfile school,
         double pageWidth,
         double pageHeight,
-        Thickness pagePadding)
+        Thickness pagePadding,
+        string? groupLabel)
     {
         var document = CreateBaseDocument(pageWidth, pageHeight, pagePadding);
         var contentWidth = GetContentWidth(pageWidth, pagePadding);
 
-        AddHeader(document, exam, school, contentWidth, isAnswerKey: false);
+        AddHeader(document, exam, school, contentWidth, isAnswerKey: false, groupLabel);
         AddStudentDetails(document, exam, contentWidth);
 
         if (!string.IsNullOrWhiteSpace(exam.Instructions))
@@ -112,12 +148,13 @@ public sealed class ExamDocumentRenderer
         SchoolProfile school,
         double pageWidth,
         double pageHeight,
-        Thickness pagePadding)
+        Thickness pagePadding,
+        string? groupLabel)
     {
         var document = CreateBaseDocument(pageWidth, pageHeight, pagePadding);
         var contentWidth = GetContentWidth(pageWidth, pagePadding);
 
-        AddHeader(document, exam, school, contentWidth, isAnswerKey: true);
+        AddHeader(document, exam, school, contentWidth, isAnswerKey: true, groupLabel);
         document.Blocks.Add(new Paragraph(new Run(
             "Το παρόν αρχείο προορίζεται για τον/την εκπαιδευτικό και περιλαμβάνει τις απαντήσεις που έχουν καταχωριστεί στην εφαρμογή."))
         {
@@ -149,7 +186,8 @@ public sealed class ExamDocumentRenderer
     private static double GetContentWidth(double pageWidth, Thickness pagePadding) =>
         Math.Max(300d, pageWidth - pagePadding.Left - pagePadding.Right);
 
-    private void PrintWithDialog(PrintDialog dialog, ExamDocument exam, SchoolProfile school, bool answerKey)
+    private void PrintWithDialog(PrintDialog dialog, ExamDocument exam, SchoolProfile school, bool answerKey,
+        IReadOnlyList<int> groupIndexes)
     {
         var pageWidth = dialog.PrintableAreaWidth > 0 ? dialog.PrintableAreaWidth : DefaultPageWidth;
         var pageHeight = dialog.PrintableAreaHeight > 0 ? dialog.PrintableAreaHeight : DefaultPageHeight;
@@ -157,13 +195,14 @@ public sealed class ExamDocumentRenderer
             ? new Thickness(42, 38, 42, 38)
             : DefaultPagePadding;
 
-        var document = answerKey
-            ? CreateKeyDocument(exam, school, pageWidth, pageHeight, padding)
-            : CreateStudentDocument(exam, school, pageWidth, pageHeight, padding);
+        var document = CreateGroupsDocument(exam, school, groupIndexes, answerKey, pageWidth, pageHeight, padding);
 
         var paginator = ((IDocumentPaginatorSource)document).DocumentPaginator;
         paginator.PageSize = new Size(pageWidth, pageHeight);
-        var jobName = answerKey ? $"Κλειδί λύσεων - {exam.Title}" : exam.Title;
+        var groupSuffix = exam.GroupCount > 1 && groupIndexes.Count == 1
+            ? $" - Ομάδα {ExamVariantService.GetGroupLabel(groupIndexes[0])}"
+            : string.Empty;
+        var jobName = (answerKey ? $"Κλειδί λύσεων - {exam.Title}" : exam.Title) + groupSuffix;
         dialog.PrintDocument(paginator, string.IsNullOrWhiteSpace(jobName) ? "ExamBuilder GR" : jobName);
     }
 
@@ -172,7 +211,8 @@ public sealed class ExamDocumentRenderer
         ExamDocument exam,
         SchoolProfile school,
         double contentWidth,
-        bool isAnswerKey)
+        bool isAnswerKey,
+        string? groupLabel)
     {
         var identityHeader = CreateSchoolIdentityHeader(school, contentWidth);
         document.Blocks.Add(new BlockUIContainer(identityHeader)
@@ -189,7 +229,14 @@ public sealed class ExamDocumentRenderer
         }));
 
         var title = isAnswerKey ? $"ΚΛΕΙΔΙ ΛΥΣΕΩΝ — {exam.Title}" : exam.Title;
-        document.Blocks.Add(CenteredParagraph(title, 14, FontWeights.Bold, new Thickness(0, 0, 0, 10)));
+        document.Blocks.Add(CenteredParagraph(title, 14, FontWeights.Bold,
+            new Thickness(0, 0, 0, string.IsNullOrWhiteSpace(groupLabel) ? 10 : 2)));
+
+        if (!string.IsNullOrWhiteSpace(groupLabel))
+        {
+            document.Blocks.Add(CenteredParagraph($"ΟΜΑΔΑ {groupLabel}", 13, FontWeights.Bold,
+                new Thickness(0, 0, 0, 10)));
+        }
     }
 
     private static FrameworkElement CreateSchoolIdentityHeader(SchoolProfile school, double contentWidth)
@@ -358,7 +405,7 @@ public sealed class ExamDocumentRenderer
 
     private static void AddStudentSection(FlowDocument document, ExamSection section, double contentWidth)
     {
-        document.Blocks.Add(new Paragraph(new Run($"{section.Title} ({section.TotalPoints} μονάδες)"))
+        document.Blocks.Add(new Paragraph(new Run($"{section.Title} ({PointsFormat.Format(section.TotalPoints)} μονάδες)"))
         {
             FontSize = 11,
             FontWeight = FontWeights.Bold,
@@ -885,7 +932,7 @@ public sealed class ExamDocumentRenderer
 
         var pointsText = new TextBlock
         {
-            Text = $"Μονάδες {question.Points}",
+            Text = $"Μονάδες {PointsFormat.Format(question.Points)}",
             TextAlignment = TextAlignment.Right,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Top,
@@ -934,7 +981,7 @@ public sealed class ExamDocumentRenderer
 
     private static void AddAnswerKeySection(FlowDocument document, ExamSection section, double contentWidth)
     {
-        document.Blocks.Add(new Paragraph(new Run($"{section.Title} ({section.TotalPoints} μονάδες)"))
+        document.Blocks.Add(new Paragraph(new Run($"{section.Title} ({PointsFormat.Format(section.TotalPoints)} μονάδες)"))
         {
             FontSize = 11,
             FontWeight = FontWeights.Bold,
@@ -1021,8 +1068,13 @@ public sealed class ExamDocumentRenderer
 
         var gradePanel = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
         gradePanel.Children.Add(new TextBlock { Text = "Τελική βαθμολογία", FontFamily = new FontFamily("Arial"), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = PrintTextBrush });
-        gradePanel.Children.Add(new TextBlock { Text = $"Σύνολο μονάδων θεμάτων: {exam.TotalPoints} / 100", FontFamily = new FontFamily("Arial"), FontSize = 9.5, Foreground = PrintTextBrush, Margin = new Thickness(0, 10, 0, 0) });
-        gradePanel.Children.Add(new TextBlock { Text = "Τελικός βαθμός:  ______ / 100     ______ / 20", FontFamily = new FontFamily("Arial"), FontSize = 9.5, Foreground = PrintTextBrush, Margin = new Thickness(0, 12, 0, 0) });
+        var gradeLine = exam.MaxPoints == 20
+            ? "Τελικός βαθμός:  ______ / 20"
+            : exam.MaxPoints == 100
+                ? "Τελικός βαθμός:  ______ / 100     ______ / 20"
+                : $"Τελικός βαθμός:  ______ / {exam.MaxPoints}     ______ / 20";
+        gradePanel.Children.Add(new TextBlock { Text = $"Σύνολο μονάδων θεμάτων: {PointsFormat.Format(exam.TotalPoints)} / {exam.MaxPoints}", FontFamily = new FontFamily("Arial"), FontSize = 9.5, Foreground = PrintTextBrush, Margin = new Thickness(0, 10, 0, 0) });
+        gradePanel.Children.Add(new TextBlock { Text = gradeLine, FontFamily = new FontFamily("Arial"), FontSize = 9.5, Foreground = PrintTextBrush, Margin = new Thickness(0, 12, 0, 0) });
         grid.Children.Add(gradePanel);
 
         var signatureBorder = new Border { BorderBrush = Brushes.LightGray, BorderThickness = new Thickness(1, 0, 0, 0), Padding = new Thickness(18, 0, 0, 0), Margin = new Thickness(12, 0, 0, 0) };

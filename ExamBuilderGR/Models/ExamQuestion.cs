@@ -10,7 +10,7 @@ public sealed class ExamQuestion : INotifyPropertyChanged
 {
     private string _code = "Α1";
     private string _text = string.Empty;
-    private int _points = 5;
+    private decimal _points = 5;
     private int _answerLines = 6;
     private QuestionType _type = QuestionType.Development;
     private AnswerAreaType _answerAreaType = AnswerAreaType.Lines;
@@ -43,7 +43,7 @@ public sealed class ExamQuestion : INotifyPropertyChanged
 
     public string Code { get => _code; set => Set(ref _code, value ?? string.Empty); }
     public string Text { get => _text; set => Set(ref _text, value ?? string.Empty); }
-    public int Points { get => _points; set => Set(ref _points, Math.Max(0, value)); }
+    public decimal Points { get => _points; set => Set(ref _points, Math.Max(0m, Math.Round(value, 2))); }
 
     public int AnswerLines
     {

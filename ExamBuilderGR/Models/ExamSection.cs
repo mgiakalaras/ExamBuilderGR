@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
@@ -59,7 +59,7 @@ public sealed class ExamSection : INotifyPropertyChanged
     /// <summary>
     /// Το σύνολο του θέματος υπολογίζεται αυτόματα από τις μονάδες των υποερωτημάτων.
     /// </summary>
-    public int TotalPoints => Questions.Sum(question => question.Points);
+    public decimal TotalPoints => Questions.Sum(question => question.Points);
 
     public event PropertyChangedEventHandler? PropertyChanged;
 

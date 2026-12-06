@@ -1,4 +1,4 @@
-<Window x:Class="ExamBuilderGR.Views.NewExamWindow"
+﻿<Window x:Class="ExamBuilderGR.Views.NewExamWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Νέο διαγώνισμα" Height="610" Width="690"
@@ -65,11 +65,12 @@
                 <Border Style="{StaticResource PanelBorder}" Padding="16">
                     <StackPanel>
                         <TextBlock Text="Αρχική δομή" FontSize="16" FontWeight="SemiBold"/>
-                        <TextBlock Text="Η εφαρμογή θα δημιουργήσει τα θέματα και θα μοιράσει αυτόματα τις 100 μονάδες."
+                        <TextBlock Text="Η εφαρμογή θα δημιουργήσει τα θέματα και θα μοιράσει αυτόματα τις μονάδες της κλίμακας."
                                    Style="{StaticResource MutedText}" Margin="0,3,0,12"/>
 
                         <Grid>
                             <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
@@ -78,6 +79,10 @@
                                 <ComboBox x:Name="SectionCountComboBox" Margin="0,5,8,0"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1">
+                                <TextBlock Text="Κλίμακα" Style="{StaticResource MutedText}"/>
+                                <ComboBox x:Name="ScaleComboBox" Margin="0,5,8,0" DisplayMemberPath="Label" SelectedValuePath="Value"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
                                 <TextBlock Text="Διάρκεια σε λεπτά" Style="{StaticResource MutedText}"/>
                                 <TextBox x:Name="DurationTextBox" Text="45" Margin="0,5,0,0"/>
                             </StackPanel>

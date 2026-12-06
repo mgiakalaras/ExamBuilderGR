@@ -1,4 +1,7 @@
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <sys:Boolean x:Key="IsDarkTheme">True</sys:Boolean>
     <SolidColorBrush x:Key="AppBackgroundBrush" Color="#272822"/>
     <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#20211C"/>
     <SolidColorBrush x:Key="ToolbarBackgroundBrush" Color="#2D2E28"/>
@@ -10,8 +13,19 @@
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F8F8F2"/>
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#B8B8AE"/>
     <SolidColorBrush x:Key="AccentBrush" Color="#A6E22E"/>
-    <SolidColorBrush x:Key="AccentHoverBrush" Color="#8BCB20"/>
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#B8EE45"/>
     <SolidColorBrush x:Key="AccentSoftBrush" Color="#3E4B28"/>
+    <SolidColorBrush x:Key="Accent2Brush" Color="#F92672"/>
     <SolidColorBrush x:Key="BorderBrush" Color="#4A4B43"/>
     <SolidColorBrush x:Key="ButtonTextBrush" Color="#1F211B"/>
+    <SolidColorBrush x:Key="SuccessBrush" Color="#A6E22E"/>
+    <SolidColorBrush x:Key="WarningBrush" Color="#E6DB74"/>
+    <SolidColorBrush x:Key="DangerBrush" Color="#F92672"/>
+    <SolidColorBrush x:Key="DangerSoftBrush" Color="#4A2533"/>
+    <SolidColorBrush x:Key="HoverBrush" Color="#42433A"/>
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#56574D"/>
+    <LinearGradientBrush x:Key="AccentGradientBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#A6E22E" Offset="0"/>
+        <GradientStop Color="#F92672" Offset="1"/>
+    </LinearGradientBrush>
 </ResourceDictionary>

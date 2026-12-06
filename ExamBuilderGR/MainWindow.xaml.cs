@@ -1,5 +1,7 @@
 ﻿using System.ComponentModel;
+using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using ExamBuilderGR.Models;
@@ -36,24 +38,135 @@ public partial class MainWindow : Window
         Closed += MainWindow_Closed;
     }
 
-    private void MainWindow_Loaded(object sender, RoutedEventArgs e) => RebuildPreview();
+    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        RebuildPreview();
+        await _viewModel.CheckRecoveryAsync();
+    }
 
+    // ---------------------------------------------------------------- μενού
 
     private void ToolbarMenuButton_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not System.Windows.Controls.Button button || button.ContextMenu is null) return;
+        if (sender is not Button button || button.ContextMenu is null) return;
+        button.ContextMenu.DataContext = DataContext;
+        OpenMenuBelow(button);
+    }
 
-        button.ContextMenu.PlacementTarget = button;
+    /// <summary>
+    /// Μενού γραμμής δομής (θέμα/υποερώτημα): κρατά ως DataContext το ίδιο το στοιχείο,
+    /// ώστε οι εντολές να ξέρουν σε ποιο θέμα ή υποερώτημα αναφέρονται.
+    /// </summary>
+    private void ItemMenuButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.ContextMenu is null) return;
+        button.ContextMenu.DataContext = button.DataContext;
+        OpenMenuBelow(button);
+    }
+
+    private static void OpenMenuBelow(Button button)
+    {
+        button.ContextMenu!.PlacementTarget = button;
         button.ContextMenu.Placement = PlacementMode.Bottom;
         button.ContextMenu.HorizontalOffset = 0;
         button.ContextMenu.VerticalOffset = 4;
-        button.ContextMenu.DataContext = DataContext;
         button.ContextMenu.IsOpen = true;
     }
 
+    private void OpenMenuButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.ContextMenu is null) return;
+
+        var menu = button.ContextMenu;
+        menu.Items.Clear();
+        menu.Items.Add(new MenuItem
+        {
+            Header = "Άνοιγμα αρχείου…",
+            Tag = "",
+            InputGestureText = "Ctrl+O",
+            Command = _viewModel.OpenExamCommand
+        });
+
+        var recent = _viewModel.RecentFiles.ToList();
+        if (recent.Count > 0)
+        {
+            menu.Items.Add(new Separator());
+            menu.Items.Add(new MenuItem { Header = "Πρόσφατα", Tag = "", IsEnabled = false });
+
+            foreach (var path in recent)
+            {
+                var header = new StackPanel();
+                header.Children.Add(new TextBlock
+                {
+                    Text = Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(path)),
+                    TextWrapping = TextWrapping.NoWrap,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    MaxWidth = 420
+                });
+                header.Children.Add(new TextBlock
+                {
+                    Text = Path.GetDirectoryName(path) ?? string.Empty,
+                    FontSize = 10.5,
+                    TextWrapping = TextWrapping.NoWrap,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    MaxWidth = 420,
+                    Foreground = (System.Windows.Media.Brush)FindResource("TextSecondaryBrush")
+                });
+
+                menu.Items.Add(new MenuItem
+                {
+                    Header = header,
+                    ToolTip = path,
+                    Command = _viewModel.OpenRecentCommand,
+                    CommandParameter = path
+                });
+            }
+
+            menu.Items.Add(new Separator());
+            menu.Items.Add(new MenuItem
+            {
+                Header = "Καθαρισμός λίστας",
+                Tag = "",
+                Command = _viewModel.ClearRecentCommand
+            });
+        }
+
+        OpenMenuBelow(button);
+    }
+
+    private void ThemeMenuButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.ContextMenu is null) return;
+
+        var menu = button.ContextMenu;
+        menu.Items.Clear();
+        foreach (var theme in _viewModel.Themes)
+        {
+            var item = new MenuItem
+            {
+                Header = theme,
+                IsCheckable = false,
+                IsChecked = string.Equals(theme, _viewModel.SelectedTheme, StringComparison.OrdinalIgnoreCase),
+                Tag = theme == "Classic Light" ? "" : ""
+            };
+            item.Click += (_, _) => _viewModel.SelectedTheme = theme;
+            menu.Items.Add(item);
+        }
+
+        OpenMenuBelow(button);
+    }
+
+    // ---------------------------------------------------------------- κλείσιμο
+
     private async void MainWindow_Closing(object? sender, CancelEventArgs e)
     {
-        if (_forceClose || !_viewModel.HasUnsavedChanges) return;
+        if (_forceClose) return;
+
+        if (!_viewModel.HasUnsavedChanges)
+        {
+            _viewModel.DiscardRecovery();
+            return;
+        }
 
         // Cancel the current close request first. After the user's choice we issue a second,
         // intentional close with _forceClose=true. This avoids async Closing race conditions.
@@ -69,6 +182,7 @@ public partial class MainWindow : Window
 
         if (result == MessageBoxResult.Yes && !await _viewModel.SaveAsync()) return;
 
+        _viewModel.DiscardRecovery();
         _forceClose = true;
         Dispatcher.BeginInvoke(DispatcherPriority.Normal, new Action(Close));
     }
@@ -78,6 +192,8 @@ public partial class MainWindow : Window
         _previewTimer.Stop();
         _viewModel.PreviewInvalidated -= ViewModel_PreviewInvalidated;
     }
+
+    // ---------------------------------------------------------------- προεπισκόπηση
 
     private void ViewModel_PreviewInvalidated(object? sender, EventArgs e)
     {
@@ -98,9 +214,10 @@ public partial class MainWindow : Window
     {
         try
         {
+            var group = _viewModel.PreviewGroupIndex;
             PreviewViewer.Document = AnswerKeyPreviewToggle.IsChecked == true && _viewModel.Exam.GenerateAnswerKey
-                ? _documentRenderer.CreateAnswerKeyDocument(_viewModel.Exam, _viewModel.School)
-                : _documentRenderer.CreateDocument(_viewModel.Exam, _viewModel.School);
+                ? _documentRenderer.CreateAnswerKeyDocument(_viewModel.Exam, _viewModel.School, group)
+                : _documentRenderer.CreateDocument(_viewModel.Exam, _viewModel.School, group);
         }
         catch (Exception ex)
         {
@@ -113,11 +230,13 @@ public partial class MainWindow : Window
         if (IsLoaded) RebuildPreview();
     }
 
+    // ---------------------------------------------------------------- συμπλήρωση κενού
+
     private void UseSelectedBlank_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not System.Windows.Controls.Button button ||
+        if (sender is not Button button ||
             button.DataContext is not FillBlankSentence sentence ||
-            button.Tag is not System.Windows.Controls.TextBox editor) return;
+            button.Tag is not TextBox editor) return;
 
         var selectedText = editor.SelectedText?.Trim();
         if (string.IsNullOrWhiteSpace(selectedText))
@@ -151,13 +270,15 @@ public partial class MainWindow : Window
 
     private void RestoreFillBlankMarkers_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not System.Windows.Controls.Button button ||
+        if (sender is not Button button ||
             button.DataContext is not FillBlankSentence sentence) return;
 
         sentence.MarkedText = sentence.OriginalText;
         _viewModel.StatusMessage = "Επαναφέρθηκαν όλες οι λέξεις της πρότασης.";
         RebuildPreview();
     }
+
+    // ---------------------------------------------------------------- προέλεγχος, εκτύπωση, PDF
 
     private bool RunPreflight(bool forAnswerKey = false)
     {
@@ -180,68 +301,62 @@ public partial class MainWindow : Window
         dialog.ShowDialog();
     }
 
-    private void Print_Click(object sender, RoutedEventArgs e)
+    private IReadOnlyList<int> CurrentGroup => [_viewModel.PreviewGroupIndex];
+
+    private IReadOnlyList<int> AllGroups => Enumerable.Range(0, Math.Max(1, _viewModel.Exam.GroupCount)).ToList();
+
+    private string GroupSuffix(IReadOnlyList<int> groups) =>
+        !_viewModel.HasGroups
+            ? string.Empty
+            : groups.Count > 1
+                ? " (όλες οι ομάδες)"
+                : $" (Ομάδα {ExamVariantService.GetGroupLabel(groups[0])})";
+
+    private void RunOutput(bool answerKey, bool exportPdf, IReadOnlyList<int> groups)
     {
-        if (!RunPreflight()) return;
+        if (!RunPreflight(forAnswerKey: answerKey)) return;
+
+        var what = answerKey ? "Το κλειδί λύσεων" : "Το διαγώνισμα";
         try
         {
-            if (_documentRenderer.PrintExam(_viewModel.Exam, _viewModel.School))
-                _viewModel.StatusMessage = "Το διαγώνισμα στάλθηκε για εκτύπωση.";
+            if (_documentRenderer.Print(_viewModel.Exam, _viewModel.School, answerKey, groups, this, exportPdf))
+            {
+                _viewModel.StatusMessage = exportPdf
+                    ? $"{what}{GroupSuffix(groups)} στάλθηκε στον Microsoft Print to PDF."
+                    : $"{what}{GroupSuffix(groups)} στάλθηκε για εκτύπωση.";
+            }
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Σφάλμα εκτύπωσης", MessageBoxButton.OK, MessageBoxImage.Error);
-            _viewModel.StatusMessage = "Η εκτύπωση απέτυχε.";
+            MessageBox.Show(this, ex.Message, exportPdf ? "Σφάλμα εξαγωγής PDF" : "Σφάλμα εκτύπωσης",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            _viewModel.StatusMessage = exportPdf ? "Η εξαγωγή PDF απέτυχε." : "Η εκτύπωση απέτυχε.";
         }
     }
 
-    private void ExportPdf_Click(object sender, RoutedEventArgs e)
-    {
-        if (!RunPreflight()) return;
+    private void Print_Click(object sender, RoutedEventArgs e) =>
+        RunOutput(answerKey: false, exportPdf: false, CurrentGroup);
 
-        try
-        {
-            if (_documentRenderer.ExportPdf(_viewModel.Exam, _viewModel.School, this))
-                _viewModel.StatusMessage = "Το διαγώνισμα στάλθηκε στον Microsoft Print to PDF.";
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(this, ex.Message, "Σφάλμα εξαγωγής PDF", MessageBoxButton.OK, MessageBoxImage.Error);
-            _viewModel.StatusMessage = "Η εξαγωγή PDF απέτυχε.";
-        }
-    }
+    private void ExportPdf_Click(object sender, RoutedEventArgs e) =>
+        RunOutput(answerKey: false, exportPdf: true, CurrentGroup);
 
-    private void PrintAnswerKey_Click(object sender, RoutedEventArgs e)
-    {
-        if (!RunPreflight(forAnswerKey: true)) return;
+    private void PrintAnswerKey_Click(object sender, RoutedEventArgs e) =>
+        RunOutput(answerKey: true, exportPdf: false, CurrentGroup);
 
-        try
-        {
-            if (_documentRenderer.PrintAnswerKey(_viewModel.Exam, _viewModel.School))
-                _viewModel.StatusMessage = "Το κλειδί λύσεων στάλθηκε για εκτύπωση.";
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(this, ex.Message, "Σφάλμα εκτύπωσης λύσεων", MessageBoxButton.OK, MessageBoxImage.Error);
-            _viewModel.StatusMessage = "Η εκτύπωση του κλειδιού απέτυχε.";
-        }
-    }
+    private void ExportAnswerKeyPdf_Click(object sender, RoutedEventArgs e) =>
+        RunOutput(answerKey: true, exportPdf: true, CurrentGroup);
 
-    private void ExportAnswerKeyPdf_Click(object sender, RoutedEventArgs e)
-    {
-        if (!RunPreflight(forAnswerKey: true)) return;
+    private void PrintAllGroups_Click(object sender, RoutedEventArgs e) =>
+        RunOutput(answerKey: false, exportPdf: false, AllGroups);
 
-        try
-        {
-            if (_documentRenderer.ExportAnswerKeyPdf(_viewModel.Exam, _viewModel.School, this))
-                _viewModel.StatusMessage = "Το κλειδί λύσεων στάλθηκε στον Microsoft Print to PDF.";
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(this, ex.Message, "Σφάλμα PDF λύσεων", MessageBoxButton.OK, MessageBoxImage.Error);
-            _viewModel.StatusMessage = "Η εξαγωγή του κλειδιού απέτυχε.";
-        }
-    }
+    private void ExportAllGroupsPdf_Click(object sender, RoutedEventArgs e) =>
+        RunOutput(answerKey: false, exportPdf: true, AllGroups);
+
+    private void ExportAllGroupsAnswerKeyPdf_Click(object sender, RoutedEventArgs e) =>
+        RunOutput(answerKey: true, exportPdf: true, AllGroups);
+
+    // ---------------------------------------------------------------- θέματα
+
     private void OpenSectionSettings_Click(object sender, RoutedEventArgs e)
     {
         ExamSection? section = null;
@@ -264,5 +379,4 @@ public partial class MainWindow : Window
         dialog.ShowDialog();
         RebuildPreview();
     }
-
 }

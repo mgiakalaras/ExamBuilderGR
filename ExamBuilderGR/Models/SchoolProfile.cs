@@ -10,7 +10,7 @@ public sealed class SchoolProfile
     public string TeacherName { get; set; } = "Μάριος Γιακαλάρας";
     public string TeacherSpecialty { get; set; } = "ΠΕ86 Πληροφορικής";
     public string SchoolYear { get; set; } = "2025 - 2026";
-    public string ThemeName { get; set; } = "Classic Light";
+    public string ThemeName { get; set; } = "Obsidian";
     public string SchoolLogoPath { get; set; } = string.Empty;
     public bool ShowSchoolLogo { get; set; } = true;
     public string SchoolLogoPosition { get; set; } = "Αριστερά";

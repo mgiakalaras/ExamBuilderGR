@@ -26,8 +26,9 @@ public sealed class ExamValidationService
             return issues;
         }
 
-        if (exam.TotalPoints != 100)
-            issues.Add(Error("Βαθμολογία", $"Το σύνολο των μονάδων είναι {exam.TotalPoints}/100."));
+        if (exam.TotalPoints != exam.MaxPoints)
+            issues.Add(Error("Βαθμολογία",
+                $"Το σύνολο των μονάδων είναι {PointsFormat.Format(exam.TotalPoints)}/{exam.MaxPoints}."));
 
         foreach (var section in exam.Sections)
         {

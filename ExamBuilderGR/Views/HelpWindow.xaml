@@ -191,7 +191,7 @@
                             <TextBlock Text="Το αριστερό panel δείχνει τη δομή του διαγωνίσματος. Κάθε θέμα μπορεί να έχει κεντρική εκφώνηση και πολλά βαθμολογούμενα υποερωτήματα." Style="{StaticResource MutedText}"/>
                             <TextBlock Text="Παράδειγμα" Style="{StaticResource HelpSubTitle}"/>
                             <Border Style="{StaticResource HelpNote}"><TextBlock FontFamily="Consolas" Text="ΘΕΜΑ Α — 25 μονάδες&#x0a;Α1 — 10 μονάδες&#x0a;Α2 — 7 μονάδες&#x0a;Α3 — 8 μονάδες"/></Border>
-                            <TextBlock Text="Οι μονάδες του θέματος προκύπτουν από το άθροισμα των υποερωτημάτων. Το συνολικό διαγώνισμα πρέπει να φτάνει τις 100 μονάδες." Margin="0,12,0,0"/>
+                            <TextBlock Text="Οι μονάδες του θέματος προκύπτουν από το άθροισμα των υποερωτημάτων. Το συνολικό διαγώνισμα πρέπει να φτάνει την κλίμακα που έχεις επιλέξει στα Στοιχεία (100 ή 20). Οι μονάδες δέχονται και δεκαδικά, π.χ. 2,5. Με το μενού ⋯ κάθε θέματος, ή με δεξί κλικ σε υποερώτημα, μετακινείς, αντιγράφεις και αναριθμείς." Margin="0,12,0,0"/>
                             <TextBlock Text="Ρυθμίσεις θέματος" Style="{StaticResource HelpSubTitle}"/>
                             <TextBlock Text="Από το γρανάζι δίπλα στο θέμα αλλάζεις τίτλο, κεντρική εκφώνηση και εικόνες που αφορούν ολόκληρο το θέμα και όχι ένα συγκεκριμένο υποερώτημα."/>
                         </StackPanel>
@@ -255,13 +255,17 @@
                             <TextBlock Text="Αποθήκευση, πρότυπα, βιβλιοθήκη και backup" Style="{StaticResource HelpSectionTitle}"/>
                             <TextBlock Text="Η εφαρμογή διατηρεί τα επεξεργάσιμα διαγωνίσματα και τα βοηθητικά δεδομένα στον φάκελο Έγγραφα του χρήστη." Style="{StaticResource MutedText}"/>
                             <TextBlock Text="Αποθήκευση" Style="{StaticResource HelpSubTitle}"/>
-                            <TextBlock Text="Χρησιμοποίησε Ctrl+S ή το κουμπί Αποθήκευση. Το αρχείο κρατά θέματα, απαντήσεις, εικόνες και ρυθμίσεις ώστε να μπορεί να επεξεργαστεί ξανά."/>
+                            <TextBlock Text="Χρησιμοποίησε Ctrl+S ή το κουμπί Αποθήκευση. Την πρώτη φορά το αρχείο παίρνει όνομα στον φάκελο του σχολικού έτους· μετά ενημερώνεται πάντα το ίδιο αρχείο, ακόμη κι αν αλλάξεις τίτλο. Με «Αποθήκευση ως…» (Ctrl+Shift+S) φτιάχνεις ανεξάρτητο αντίγραφο. Το βέλος δίπλα στο Άνοιγμα δείχνει τα πρόσφατα αρχεία."/>
+                            <TextBlock Text="Αυτόματη ανάκτηση" Style="{StaticResource HelpSubTitle}"/>
+                            <TextBlock Text="Κάθε 90 δευτερόλεπτα, αν υπάρχουν αλλαγές, κρατιέται αντίγραφο ανάκτησης. Αν η εφαρμογή κλείσει απότομα, στο επόμενο άνοιγμα θα σου προτείνει να ανακτήσεις την εργασία."/>
+                            <TextBlock Text="Ομάδες Α/Β" Style="{StaticResource HelpSubTitle}"/>
+                            <TextBlock Text="Στα Στοιχεία → Ομάδες διάλεξε Α και Β (έως Δ). Στις ομάδες Β–Δ ανακατεύονται οι προτάσεις Σ/Λ, οι επιλογές πολλαπλής, οι στήλες αντιστοίχισης και οι προτάσεις κενών, και κάθε ομάδα έχει δικό της κλειδί λύσεων. Η ομάδα που βλέπεις στην προεπισκόπηση είναι αυτή που τυπώνεται· από την Εξαγωγή μπορείς να βγάλεις και όλες μαζί σε ένα PDF."/>
                             <TextBlock Text="Πρότυπα" Style="{StaticResource HelpSubTitle}"/>
                             <TextBlock Text="Αποθήκευσε μία χρήσιμη δομή ως πρότυπο. Όταν τη χρησιμοποιήσεις, δημιουργείται νέο ανεξάρτητο διαγώνισμα και το αρχικό πρότυπο δεν μεταβάλλεται."/>
                             <TextBlock Text="Βιβλιοθήκη ερωτήσεων" Style="{StaticResource HelpSubTitle}"/>
                             <TextBlock Text="Αποθήκευσε επιλεγμένες ερωτήσεις για επανάχρηση σε άλλα διαγωνίσματα. Η εισαγόμενη ερώτηση γίνεται ανεξάρτητο αντίγραφο."/>
                             <TextBlock Text="Αντίγραφο ασφαλείας" Style="{StaticResource HelpSubTitle}"/>
-                            <TextBlock Text="Από Περισσότερα → Δημιουργία αντιγράφου ασφαλείας ZIP μπορείς να συγκεντρώσεις τα δεδομένα της εφαρμογής σε ένα αρχείο backup."/>
+                            <TextBlock Text="Από το κουμπί ⋯ (Περισσότερα) → Αντίγραφο ασφαλείας ZIP μπορείς να συγκεντρώσεις τα δεδομένα της εφαρμογής σε ένα αρχείο backup."/>
                         </StackPanel>
                     </Border>
 
@@ -270,12 +274,16 @@
                             <TextBlock Text="Συντομεύσεις και συχνές ερωτήσεις" Style="{StaticResource HelpSectionTitle}"/>
                             <TextBlock Text="Συντομεύσεις πληκτρολογίου" Style="{StaticResource HelpSubTitle}"/>
                             <Grid Margin="0,4,0,0">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                 <TextBlock Text="Ctrl + N" FontWeight="SemiBold" Margin="0,3"/><TextBlock Grid.Column="1" Text="Νέο διαγώνισμα" Margin="0,3"/>
                                 <TextBlock Grid.Row="1" Text="Ctrl + O" FontWeight="SemiBold" Margin="0,3"/><TextBlock Grid.Row="1" Grid.Column="1" Text="Άνοιγμα αρχείου" Margin="0,3"/>
                                 <TextBlock Grid.Row="2" Text="Ctrl + S" FontWeight="SemiBold" Margin="0,3"/><TextBlock Grid.Row="2" Grid.Column="1" Text="Αποθήκευση" Margin="0,3"/>
-                                <TextBlock Grid.Row="3" Text="F1" FontWeight="SemiBold" Margin="0,3"/><TextBlock Grid.Row="3" Grid.Column="1" Text="Άνοιγμα Βοήθειας" Margin="0,3"/>
+                                <TextBlock Grid.Row="3" Text="Ctrl + Shift + S" FontWeight="SemiBold" Margin="0,3"/><TextBlock Grid.Row="3" Grid.Column="1" Text="Αποθήκευση ως" Margin="0,3"/>
+                                <TextBlock Grid.Row="4" Text="Ctrl + L" FontWeight="SemiBold" Margin="0,3"/><TextBlock Grid.Row="4" Grid.Column="1" Text="Βιβλιοθήκη ερωτήσεων" Margin="0,3"/>
+                                <TextBlock Grid.Row="5" Text="Ctrl + D" FontWeight="SemiBold" Margin="0,3"/><TextBlock Grid.Row="5" Grid.Column="1" Text="Αντίγραφο επιλεγμένου υποερωτήματος" Margin="0,3"/>
+                                <TextBlock Grid.Row="6" Text="Alt + ↑ / ↓" FontWeight="SemiBold" Margin="0,3"/><TextBlock Grid.Row="6" Grid.Column="1" Text="Μετακίνηση υποερωτήματος" Margin="0,3"/>
+                                <TextBlock Grid.Row="7" Text="F1" FontWeight="SemiBold" Margin="0,3"/><TextBlock Grid.Row="7" Grid.Column="1" Text="Άνοιγμα Βοήθειας" Margin="0,3"/>
                             </Grid>
                             <TextBlock Text="Γιατί οι μονάδες εμφανίζονται λάθος;" Style="{StaticResource HelpSubTitle}"/>
                             <TextBlock Text="Έλεγξε τις μονάδες κάθε υποερωτήματος. Το σύνολο κάθε θέματος και ολόκληρου του διαγωνίσματος υπολογίζεται αυτόματα."/>
@@ -284,7 +292,7 @@
                             <TextBlock Text="Γιατί δεν εμφανίζεται η εικόνα;" Style="{StaticResource HelpSubTitle}"/>
                             <TextBlock Text="Έλεγξε αν ανήκει στο σωστό θέμα ή υποερώτημα, αν έχει επιλεγεί σωστή θέση εμφάνισης και αν το πλάτος της χωρά στη σελίδα."/>
                             <TextBlock Text="Πού βρίσκονται τα αρχεία μου;" Style="{StaticResource HelpSubTitle}"/>
-                            <TextBlock Text="Χρησιμοποίησε Περισσότερα → Άνοιγμα φακέλου δεδομένων ή Άνοιγμα φακέλου διαγωνισμάτων."/>
+                            <TextBlock Text="Χρησιμοποίησε το κουμπί ⋯ (Περισσότερα) → Φάκελος δεδομένων ή Φάκελος διαγωνισμάτων."/>
                         </StackPanel>
                     </Border>
                 </StackPanel>

@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Windows;
 using ExamBuilderGR.Models;
 
@@ -15,6 +15,12 @@ public partial class NewExamWindow : Window
         InitializeComponent();
         SectionCountComboBox.ItemsSource = Enumerable.Range(1, 8);
         SectionCountComboBox.SelectedItem = 4;
+        ScaleComboBox.ItemsSource = new[]
+        {
+            new ViewModels.IntOption(100, "Με άριστα το 100"),
+            new ViewModels.IntOption(20, "Με άριστα το 20")
+        };
+        ScaleComboBox.SelectedValue = 100;
         ExamDatePicker.SelectedDate = DateTime.Today;
         Loaded += (_, _) => TitleTextBox.Focus();
     }
@@ -39,6 +45,7 @@ public partial class NewExamWindow : Window
         }
 
         var sectionCount = SectionCountComboBox.SelectedItem is int count ? count : 4;
+        var maxPoints = ScaleComboBox.SelectedValue is int scale ? scale : 100;
         var exam = new ExamDocument
         {
             Title = title,
@@ -48,11 +55,12 @@ public partial class NewExamWindow : Window
             Orientation = OrientationTextBox.Text.Trim(),
             ExamDate = ExamDatePicker.SelectedDate ?? DateTime.Today,
             DurationMinutes = duration,
+            MaxPoints = maxPoints,
             Sections = new ObservableCollection<ExamSection>()
         };
 
-        var basePoints = 100 / sectionCount;
-        var remainder = 100 % sectionCount;
+        var basePoints = maxPoints / sectionCount;
+        var remainder = maxPoints % sectionCount;
         var createQuestions = CreateQuestionsCheckBox.IsChecked == true;
 
         for (var i = 0; i < sectionCount; i++)

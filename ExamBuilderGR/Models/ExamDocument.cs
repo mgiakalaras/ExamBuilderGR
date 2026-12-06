@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
@@ -16,6 +16,8 @@ public sealed class ExamDocument : INotifyPropertyChanged
     private int _durationMinutes = 180;
     private string _instructions = "Να απαντήσετε σε όλα τα θέματα. Οι απαντήσεις να είναι σαφείς και τεκμηριωμένες.";
     private bool _generateAnswerKey;
+    private int _maxPoints = 100;
+    private int _groupCount = 1;
     private ObservableCollection<ExamSection> _sections = new();
 
     public ExamDocument()
@@ -51,7 +53,17 @@ public sealed class ExamDocument : INotifyPropertyChanged
 
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public DateTime UpdatedAt { get; set; } = DateTime.Now;
-    public int TotalPoints => Sections.Sum(s => s.TotalPoints);
+    public decimal TotalPoints => Sections.Sum(s => s.TotalPoints);
+
+    /// <summary>
+    /// Κλίμακα βαθμολογίας του διαγωνίσματος (π.χ. 100 ή 20). Παλαιότερα αρχεία χωρίς το πεδίο θεωρούνται /100.
+    /// </summary>
+    public int MaxPoints { get => _maxPoints; set => Set(ref _maxPoints, value <= 0 ? 100 : value); }
+
+    /// <summary>
+    /// Πλήθος ομάδων (1 = χωρίς ομάδες, 2 = Α/Β, έως 4 = Α–Δ).
+    /// </summary>
+    public int GroupCount { get => _groupCount; set => Set(ref _groupCount, Math.Clamp(value, 1, 4)); }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 

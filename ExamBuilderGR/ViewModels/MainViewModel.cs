@@ -2,10 +2,12 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Threading;
 using ExamBuilderGR.Models;
 using ExamBuilderGR.Services;
 using ExamBuilderGR.Views;
@@ -16,6 +18,7 @@ namespace ExamBuilderGR.ViewModels;
 public sealed record QuestionTypeOption(QuestionType Value, string Label);
 public sealed record AnswerAreaTypeOption(AnswerAreaType Value, string Label);
 public sealed record BooleanAnswerOption(bool Value, string Label);
+public sealed record IntOption(int Value, string Label);
 
 public sealed class MainViewModel : INotifyPropertyChanged
 {
@@ -24,15 +27,21 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private readonly ExamStorageService _storage = new();
     private readonly ExamTemplateService _templateService = new();
     private readonly QuestionBankService _questionBankService = new();
+    private readonly AppSettingsService _appSettingsService;
+    private readonly AppSettings _appSettings;
+    private readonly DispatcherTimer _autosaveTimer;
     private SchoolProfile _school = new();
     private ExamDocument _exam = CreateSampleExam();
     private ExamSection? _selectedSection;
     private ExamQuestion? _selectedQuestion;
     private string _statusMessage = "Έτοιμο";
-    private string _selectedTheme = "Classic Light";
+    private string _selectedTheme = ThemeManager.DefaultTheme;
     private bool _isDirty;
     private int _workspaceTabIndex = 1;
     private string _cleanExamSnapshot = string.Empty;
+    private string? _currentFilePath;
+    private int _previewGroupIndex;
+    private bool _autosaveRunning;
 
     public SchoolProfile School
     {
@@ -55,7 +64,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
             _exam = value;
             WireExam(_exam);
             Raise();
-            Raise(nameof(TotalStatus));
+            RefreshGroupNames();
+            _previewGroupIndex = 0;
+            Raise(nameof(PreviewGroupIndex));
+            RaiseDerivedExamProperties();
             InvalidatePreview();
         }
     }
@@ -103,12 +115,112 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public bool HasSelectedQuestion => SelectedQuestion is not null;
 
+    public IReadOnlyList<IntOption> ScaleOptions { get; } =
+    [
+        new(100, "Με άριστα το 100"),
+        new(20, "Με άριστα το 20")
+    ];
+
+    public IReadOnlyList<IntOption> GroupCountOptions { get; } =
+    [
+        new(1, "Χωρίς ομάδες"),
+        new(2, "Ομάδες Α και Β"),
+        new(3, "Ομάδες Α, Β, Γ"),
+        new(4, "Ομάδες Α, Β, Γ, Δ")
+    ];
+
+    public bool HasGroups => Exam.GroupCount > 1;
+    private IReadOnlyList<string> _groupNames = ExamVariantService.GetGroupNames(1);
+
+    /// <summary>
+    /// Ονόματα ομάδων για τον επιλογέα της προεπισκόπησης. Δημιουργείται ξανά μόνο όταν αλλάζει
+    /// το πλήθος ομάδων, ώστε να μη χάνεται η επιλεγμένη ομάδα όσο πληκτρολογείς.
+    /// </summary>
+    public IReadOnlyList<string> GroupNames => _groupNames;
+
+    private void RefreshGroupNames()
+    {
+        if (_groupNames.Count == Exam.GroupCount) return;
+        _groupNames = ExamVariantService.GetGroupNames(Exam.GroupCount);
+        Raise(nameof(GroupNames));
+    }
+
+    /// <summary>
+    /// Η ομάδα που εμφανίζεται στην προεπισκόπηση. Η ίδια τυπώνεται και εξάγεται σε PDF.
+    /// </summary>
+    public int PreviewGroupIndex
+    {
+        get => _previewGroupIndex;
+        set
+        {
+            var clamped = Math.Clamp(value, 0, Math.Max(0, Exam.GroupCount - 1));
+            var changed = Set(ref _previewGroupIndex, clamped);
+
+            // Αν ο επιλογέας έστειλε μη έγκυρη τιμή (π.χ. -1 όταν αλλάζει η λίστα), τον ξανασυγχρονίζουμε.
+            if (clamped != value)
+                Application.Current?.Dispatcher.InvokeAsync(() => Raise(nameof(PreviewGroupIndex)));
+
+            if (!changed) return;
+            Raise(nameof(GroupsSummary));
+            Raise(nameof(ExportScopeLabel));
+            InvalidatePreview();
+        }
+    }
+
+    public string CurrentGroupLabel => ExamVariantService.GetGroupLabel(PreviewGroupIndex);
+    public string GroupsSummary => $"{Exam.GroupCount} ομάδες · προβολή {CurrentGroupLabel}";
+    public string ExportScopeLabel => $"Ενέργειες για την Ομάδα {CurrentGroupLabel}";
+
+    public string TotalPointsText => $"{PointsFormat.Format(Exam.TotalPoints)} / {Exam.MaxPoints}";
+    public bool PointsOk => Exam.TotalPoints == Exam.MaxPoints;
+
+    public string ExamSubtitle
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(Exam.Subject)) parts.Add(Exam.Subject);
+            if (!string.IsNullOrWhiteSpace(Exam.Grade)) parts.Add(Exam.Grade);
+            if (!string.IsNullOrWhiteSpace(Exam.ClassSection)) parts.Add($"Τμήμα {Exam.ClassSection}");
+            parts.Add(Exam.ExamDate.ToString("dd/MM/yyyy", PointsFormat.Greek));
+            if (Exam.DurationMinutes > 0) parts.Add($"{Exam.DurationMinutes} λεπτά");
+            return string.Join("  ·  ", parts);
+        }
+    }
+
+    public string? CurrentFilePath
+    {
+        get => _currentFilePath;
+        private set
+        {
+            if (!Set(ref _currentFilePath, value)) return;
+            Raise(nameof(FileDisplayName));
+            Raise(nameof(WindowTitle));
+        }
+    }
+
+    public string FileDisplayName => string.IsNullOrWhiteSpace(CurrentFilePath)
+        ? "Νέο διαγώνισμα · δεν έχει αποθηκευτεί"
+        : Path.GetFileName(CurrentFilePath);
+
+    public IReadOnlyList<string> RecentFiles => _appSettings.RecentFiles;
+
     public int WorkspaceTabIndex
     {
         get => _workspaceTabIndex;
         set => Set(ref _workspaceTabIndex, Math.Clamp(value, 0, 2));
     }
-    public string TotalStatus => Exam.TotalPoints == 100 ? "Οι μονάδες είναι σωστές." : $"Απομένουν {100 - Exam.TotalPoints:+#;-#;0} μονάδες για το 100.";
+    public string TotalStatus
+    {
+        get
+        {
+            var difference = Exam.MaxPoints - Exam.TotalPoints;
+            if (difference == 0) return $"Οι μονάδες είναι σωστές ({Exam.MaxPoints}).";
+            return difference > 0
+                ? $"Λείπουν {PointsFormat.Format(difference)} μονάδες για το {Exam.MaxPoints}."
+                : $"Περισσεύουν {PointsFormat.Format(-difference)} μονάδες από το {Exam.MaxPoints}.";
+        }
+    }
     public string StatusMessage { get => _statusMessage; set => Set(ref _statusMessage, value); }
     public string AppSignature => AppInfo.ShortSignature;
     public bool IsDirty
@@ -138,7 +250,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     }
 
     public string DocumentState => IsDirty ? "● Μη αποθηκευμένες αλλαγές" : "✓ Αποθηκευμένο";
-    public string WindowTitle => $"{AppInfo.ProductName} v{AppInfo.Version}{(IsDirty ? " *" : string.Empty)}";
+    public string WindowTitle =>
+        $"{(IsDirty ? "● " : string.Empty)}{(string.IsNullOrWhiteSpace(CurrentFilePath) ? Exam.Title : Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(CurrentFilePath)))} — {AppInfo.ProductName} v{AppInfo.Version}";
 
     public string SelectedTheme
     {
@@ -154,6 +267,16 @@ public sealed class MainViewModel : INotifyPropertyChanged
     }
 
     public ICommand SaveCommand { get; }
+    public ICommand SaveAsCommand { get; }
+    public ICommand OpenRecentCommand { get; }
+    public ICommand ClearRecentCommand { get; }
+    public ICommand MoveSectionUpCommand { get; }
+    public ICommand MoveSectionDownCommand { get; }
+    public ICommand DuplicateSectionCommand { get; }
+    public ICommand RenumberSectionCommand { get; }
+    public ICommand MoveQuestionUpCommand { get; }
+    public ICommand MoveQuestionDownCommand { get; }
+    public ICommand DuplicateQuestionCommand { get; }
     public ICommand OpenExamCommand { get; }
     public ICommand OpenExamsFolderCommand { get; }
     public ICommand OpenDataFolderCommand { get; }
@@ -190,7 +313,20 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public MainViewModel()
     {
+        _appSettingsService = new AppSettingsService(_storage.RootFolder);
+        _appSettings = _appSettingsService.Load();
+
         SaveCommand = new RelayCommand(async _ => await SaveAsync());
+        SaveAsCommand = new RelayCommand(async _ => await SaveAsAsync());
+        OpenRecentCommand = new RelayCommand(async path => await OpenRecentAsync(path as string));
+        ClearRecentCommand = new RelayCommand(_ => ClearRecent());
+        MoveSectionUpCommand = new RelayCommand(section => MoveSection(section as ExamSection, -1));
+        MoveSectionDownCommand = new RelayCommand(section => MoveSection(section as ExamSection, +1));
+        DuplicateSectionCommand = new RelayCommand(section => DuplicateSection(section as ExamSection));
+        RenumberSectionCommand = new RelayCommand(section => RenumberSection(section as ExamSection, announce: true));
+        MoveQuestionUpCommand = new RelayCommand(question => MoveQuestion(question as ExamQuestion, -1));
+        MoveQuestionDownCommand = new RelayCommand(question => MoveQuestion(question as ExamQuestion, +1));
+        DuplicateQuestionCommand = new RelayCommand(question => DuplicateQuestion(question as ExamQuestion));
         OpenExamCommand = new RelayCommand(async _ => await OpenExamAsync());
         OpenExamsFolderCommand = new RelayCommand(_ => OpenExamsFolder());
         OpenDataFolderCommand = new RelayCommand(_ => OpenDataFolder());
@@ -198,7 +334,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         AddSectionCommand = new RelayCommand(_ => AddSection());
         DeleteSectionCommand = new RelayCommand(section => DeleteSection(section as ExamSection));
         AddQuestionCommand = new RelayCommand(section => AddQuestion(section as ExamSection));
-        DeleteQuestionCommand = new RelayCommand(_ => DeleteQuestion());
+        DeleteQuestionCommand = new RelayCommand(question => DeleteQuestion(question as ExamQuestion));
         AddTrueFalseItemCommand = new RelayCommand(_ => AddTrueFalseItem());
         DeleteTrueFalseItemCommand = new RelayCommand(item => DeleteTrueFalseItem(item as TrueFalseItem));
         AddMatchingLeftItemCommand = new RelayCommand(_ => AddMatchingLeftItem());
@@ -218,7 +354,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         SchoolSettingsCommand = new RelayCommand(async _ => await EditSchoolSettingsAsync());
         SaveAsTemplateCommand = new RelayCommand(async _ => await SaveAsTemplateAsync());
         OpenTemplatesCommand = new RelayCommand(_ => OpenTemplates());
-        SaveQuestionToLibraryCommand = new RelayCommand(async _ => await SaveQuestionToLibraryAsync());
+        SaveQuestionToLibraryCommand = new RelayCommand(async question => await SaveQuestionToLibraryAsync(question as ExamQuestion));
         OpenQuestionLibraryCommand = new RelayCommand(_ => OpenQuestionLibrary());
         AboutCommand = new RelayCommand(_ => OpenAbout());
         HelpCommand = new RelayCommand(_ => OpenHelp());
@@ -228,13 +364,30 @@ public sealed class MainViewModel : INotifyPropertyChanged
         SelectedSection = Exam.Sections.FirstOrDefault();
         SelectedQuestion = SelectedSection?.Questions.FirstOrDefault();
         CaptureCleanState();
+
+        _autosaveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(90) };
+        _autosaveTimer.Tick += async (_, _) => await AutosaveAsync();
+        _autosaveTimer.Start();
+
         _ = LoadSchoolAsync();
     }
 
     private async Task LoadSchoolAsync()
     {
         School = await _storage.LoadSchoolAsync();
-        var savedTheme = Themes.Contains(School.ThemeName) ? School.ThemeName : "Classic Light";
+
+        // Από την 1.1.0 το προεπιλεγμένο θέμα είναι σκούρο. Όσοι είχαν μείνει στο παλιό
+        // προεπιλεγμένο «Classic Light» μεταφέρονται μία φορά στο Obsidian· μετά επιλέγουν ελεύθερα.
+        if (!_appSettings.DarkThemeMigrationDone)
+        {
+            if (string.Equals(School.ThemeName, "Classic Light", StringComparison.OrdinalIgnoreCase))
+                School.ThemeName = ThemeManager.DefaultTheme;
+            _appSettings.DarkThemeMigrationDone = true;
+            _appSettingsService.Save(_appSettings);
+        }
+
+        var savedTheme = Themes.Contains(School.ThemeName) ? School.ThemeName : ThemeManager.DefaultTheme;
+        _selectedTheme = string.Empty;
         SelectedTheme = savedTheme;
         StatusMessage = "Έτοιμο";
         InvalidatePreview();
@@ -252,13 +405,65 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// Αποθήκευση στο αρχείο του διαγωνίσματος. Την πρώτη φορά προτείνεται όνομα στον φάκελο
+    /// του σχολικού έτους· μετά το ίδιο αρχείο ενημερώνεται ακόμη κι αν αλλάξει ο τίτλος.
+    /// </summary>
     public async Task<bool> SaveAsync()
+    {
+        var path = CurrentFilePath;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            path = _storage.GetSuggestedExamPath(Exam, School);
+        }
+        else if (File.Exists(path) && !_storage.FileBelongsToExam(path, Exam.Id))
+        {
+            // Το αρχείο αντικαταστάθηκε εξωτερικά από άλλο διαγώνισμα: ρωτάμε πριν γράψουμε από πάνω.
+            return await SaveAsAsync();
+        }
+
+        return await SaveToPathAsync(path);
+    }
+
+    public async Task<bool> SaveAsAsync()
+    {
+        var suggested = CurrentFilePath ?? _storage.GetSuggestedExamPath(Exam, School);
+        var dialog = new SaveFileDialog
+        {
+            Title = "Αποθήκευση διαγωνίσματος ως",
+            Filter = "Αρχεία ExamBuilder GR (*.exam.json)|*.exam.json",
+            InitialDirectory = Path.GetDirectoryName(suggested),
+            FileName = Path.GetFileName(suggested),
+            AddExtension = true,
+            OverwritePrompt = true
+        };
+
+        if (dialog.ShowDialog(Application.Current.MainWindow) != true) return false;
+
+        var path = dialog.FileName;
+        if (!path.EndsWith(".exam.json", StringComparison.OrdinalIgnoreCase))
+            path = Path.ChangeExtension(path, null) + ".exam.json";
+
+        // «Αποθήκευση ως» σε άλλο αρχείο = νέο, ανεξάρτητο αντίγραφο του διαγωνίσματος.
+        if (!string.IsNullOrWhiteSpace(CurrentFilePath) &&
+            !string.Equals(Path.GetFullPath(path), Path.GetFullPath(CurrentFilePath), StringComparison.OrdinalIgnoreCase))
+        {
+            Exam.Id = Guid.NewGuid();
+        }
+
+        return await SaveToPathAsync(path);
+    }
+
+    private async Task<bool> SaveToPathAsync(string path)
     {
         try
         {
             await _storage.SaveSchoolAsync(School);
-            var path = await _storage.SaveExamAsync(Exam, School);
+            await _storage.SaveExamToPathAsync(Exam, path);
+            CurrentFilePath = path;
+            AddToRecent(path);
             CaptureCleanState();
+            _storage.ClearRecovery();
             StatusMessage = $"Αποθηκεύτηκε: {path}";
             return true;
         }
@@ -270,36 +475,140 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    private async Task OpenExamAsync()
+    private void AddToRecent(string path)
     {
-        if (!ConfirmDiscardChanges()) return;
+        AppSettingsService.PushRecent(_appSettings, path);
+        _appSettingsService.Save(_appSettings);
+        Raise(nameof(RecentFiles));
+    }
 
-        var dialog = new OpenFileDialog
+    private void ClearRecent()
+    {
+        _appSettings.RecentFiles.Clear();
+        _appSettingsService.Save(_appSettings);
+        Raise(nameof(RecentFiles));
+        StatusMessage = "Η λίστα πρόσφατων αρχείων καθαρίστηκε";
+    }
+
+    private async Task OpenRecentAsync(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return;
+        if (!File.Exists(path))
         {
-            Title = "Άνοιγμα διαγωνίσματος",
-            Filter = "Αρχεία ExamBuilder GR (*.exam.json)|*.exam.json|Αρχεία JSON (*.json)|*.json|Όλα τα αρχεία (*.*)|*.*",
-            InitialDirectory = _storage.ExamsFolder,
-            CheckFileExists = true,
-            Multiselect = false
-        };
+            MessageBox.Show($"Το αρχείο δεν βρέθηκε και αφαιρείται από τα πρόσφατα:\n\n{path}",
+                "Πρόσφατα αρχεία", MessageBoxButton.OK, MessageBoxImage.Information);
+            _appSettings.RecentFiles.RemoveAll(item => string.Equals(item, path, StringComparison.OrdinalIgnoreCase));
+            _appSettingsService.Save(_appSettings);
+            Raise(nameof(RecentFiles));
+            return;
+        }
 
-        if (dialog.ShowDialog(Application.Current.MainWindow) != true) return;
+        if (!await ConfirmDiscardChangesAsync()) return;
+        await LoadExamFromPathAsync(path);
+    }
 
+    private async Task LoadExamFromPathAsync(string path)
+    {
         try
         {
-            var loadedExam = await _storage.LoadExamAsync(dialog.FileName);
+            var loadedExam = await _storage.LoadExamAsync(path);
             Exam = loadedExam;
             SelectedSection = Exam.Sections.FirstOrDefault();
             SelectedQuestion = SelectedSection?.Questions.FirstOrDefault();
             RefreshTotals();
+            CurrentFilePath = path;
+            AddToRecent(path);
             CaptureCleanState();
-            StatusMessage = $"Άνοιξε: {dialog.FileName}";
+            _storage.ClearRecovery();
+            StatusMessage = $"Άνοιξε: {path}";
         }
         catch (Exception ex)
         {
             MessageBox.Show(ex.Message, "Σφάλμα ανοίγματος", MessageBoxButton.OK, MessageBoxImage.Error);
             StatusMessage = "Το αρχείο δεν άνοιξε";
         }
+    }
+
+    /// <summary>
+    /// Αυτόματη αποθήκευση ανάκτησης κάθε 90 δευτερόλεπτα όταν υπάρχουν αλλαγές.
+    /// Δεν αγγίζει το κανονικό αρχείο· γράφει μόνο στον φάκελο «Ανάκτηση».
+    /// </summary>
+    private async Task AutosaveAsync()
+    {
+        if (_autosaveRunning || !IsDirty) return;
+        _autosaveRunning = true;
+        try
+        {
+            await _storage.WriteRecoveryAsync(Exam, CurrentFilePath);
+        }
+        catch
+        {
+            // Η αυτόματη αποθήκευση είναι δίχτυ ασφαλείας· δεν διακόπτει ποτέ την εργασία.
+        }
+        finally
+        {
+            _autosaveRunning = false;
+        }
+    }
+
+    /// <summary>
+    /// Καλείται στην εκκίνηση: αν η εφαρμογή έκλεισε απότομα, προτείνει ανάκτηση της εργασίας.
+    /// </summary>
+    public async Task CheckRecoveryAsync()
+    {
+        var recovery = await _storage.TryReadRecoveryAsync();
+        if (recovery is null) return;
+
+        var (exam, info) = recovery.Value;
+        var source = string.IsNullOrWhiteSpace(info.OriginalPath)
+            ? "νέο, μη αποθηκευμένο διαγώνισμα"
+            : Path.GetFileName(info.OriginalPath);
+
+        var answer = MessageBox.Show(
+            $"Βρέθηκε εργασία που δεν είχε αποθηκευτεί ({source}, {info.SavedAt:dd/MM/yyyy HH:mm}).\n\n" +
+            "Πιθανότατα η εφαρμογή έκλεισε απότομα. Να ανακτηθεί;",
+            "Ανάκτηση εργασίας", MessageBoxButton.YesNo, MessageBoxImage.Question);
+
+        if (answer != MessageBoxResult.Yes)
+        {
+            _storage.ClearRecovery();
+            return;
+        }
+
+        Exam = exam;
+        SelectedSection = Exam.Sections.FirstOrDefault();
+        SelectedQuestion = SelectedSection?.Questions.FirstOrDefault();
+        RefreshTotals();
+        CurrentFilePath = string.IsNullOrWhiteSpace(info.OriginalPath) ? null : info.OriginalPath;
+        CaptureCleanState();
+        IsDirty = true;
+        StatusMessage = "Η εργασία ανακτήθηκε. Πάτησε Αποθήκευση για να κρατηθεί.";
+    }
+
+    /// <summary>
+    /// Κλείσιμο χωρίς αποθήκευση με επιλογή του χρήστη: δεν χρειάζεται πλέον αρχείο ανάκτησης.
+    /// </summary>
+    public void DiscardRecovery()
+    {
+        _autosaveTimer.Stop();
+        _storage.ClearRecovery();
+    }
+
+    private async Task OpenExamAsync()
+    {
+        if (!await ConfirmDiscardChangesAsync()) return;
+
+        var dialog = new OpenFileDialog
+        {
+            Title = "Άνοιγμα διαγωνίσματος",
+            Filter = "Αρχεία ExamBuilder GR (*.exam.json)|*.exam.json|Αρχεία JSON (*.json)|*.json|Όλα τα αρχεία (*.*)|*.*",
+            InitialDirectory = CurrentFilePath is not null ? Path.GetDirectoryName(CurrentFilePath) : _storage.ExamsFolder,
+            CheckFileExists = true,
+            Multiselect = false
+        };
+
+        if (dialog.ShowDialog(Application.Current.MainWindow) != true) return;
+        await LoadExamFromPathAsync(dialog.FileName);
     }
 
     private void OpenExamsFolder()
@@ -365,16 +674,18 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    private void CreateNewExam()
+    private async void CreateNewExam()
     {
-        if (!ConfirmDiscardChanges()) return;
+        if (!await ConfirmDiscardChangesAsync()) return;
 
         var dialog = new NewExamWindow { Owner = Application.Current.MainWindow };
         if (dialog.ShowDialog() != true || dialog.CreatedExam is null) return;
 
         Exam = dialog.CreatedExam;
+        CurrentFilePath = null;
         SelectedSection = Exam.Sections.FirstOrDefault();
         SelectedQuestion = SelectedSection?.Questions.FirstOrDefault();
+        WorkspaceTabIndex = 0;
         RefreshTotals();
         IsDirty = true;
         StatusMessage = "Δημιουργήθηκε νέο διαγώνισμα";
@@ -401,7 +712,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    private void OpenTemplates()
+    private async void OpenTemplates()
     {
         try
         {
@@ -411,9 +722,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
             };
 
             if (dialog.ShowDialog() != true || dialog.CreatedExam is null) return;
-            if (!ConfirmDiscardChanges()) return;
+            if (!await ConfirmDiscardChangesAsync()) return;
 
             Exam = dialog.CreatedExam;
+            CurrentFilePath = null;
             SelectedSection = Exam.Sections.FirstOrDefault();
             SelectedQuestion = SelectedSection?.Questions.FirstOrDefault();
             RefreshTotals();
@@ -427,9 +739,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    private async Task SaveQuestionToLibraryAsync()
+    private async Task SaveQuestionToLibraryAsync(ExamQuestion? requested)
     {
-        if (SelectedQuestion is null)
+        var question = requested ?? SelectedQuestion;
+        if (question is null)
         {
             MessageBox.Show("Επίλεξε πρώτα μία ερώτηση.", "Βιβλιοθήκη ερωτήσεων",
                 MessageBoxButton.OK, MessageBoxImage.Information);
@@ -438,9 +751,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
         try
         {
-            var section = Exam.Sections.FirstOrDefault(item => item.Questions.Contains(SelectedQuestion));
+            var section = Exam.Sections.FirstOrDefault(item => item.Questions.Contains(question));
             var entry = await _questionBankService.SaveQuestionAsync(
-                SelectedQuestion,
+                question,
                 Exam.Subject,
                 Exam.Grade,
                 section?.Title ?? string.Empty);
@@ -737,19 +1050,143 @@ public sealed class MainViewModel : INotifyPropertyChanged
         StatusMessage = "Ορίστηκε η σωστή απάντηση πολλαπλής επιλογής";
     }
 
-    private void DeleteQuestion()
+    private void DeleteQuestion(ExamQuestion? requested)
     {
-        if (SelectedQuestion is null) return;
+        var question = requested ?? SelectedQuestion;
+        if (question is null) return;
 
-        var section = Exam.Sections.FirstOrDefault(s => s.Questions.Contains(SelectedQuestion));
+        var section = FindSection(question);
         if (section is null) return;
 
-        var question = SelectedQuestion;
+        var answer = MessageBox.Show($"Να διαγραφεί το υποερώτημα {question.Code};",
+            "Διαγραφή υποερωτήματος", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes) return;
+
+        var index = section.Questions.IndexOf(question);
+        var wasSelected = ReferenceEquals(question, SelectedQuestion);
+        var codesWereSequential = HasSequentialCodes(section);
         section.Questions.Remove(question);
-        SelectedSection = section;
-        SelectedQuestion = section.Questions.FirstOrDefault();
+        if (codesWereSequential) RenumberSection(section, announce: false);
+
+        if (wasSelected)
+        {
+            SelectedSection = section;
+            SelectedQuestion = section.Questions.Count == 0
+                ? null
+                : section.Questions[Math.Min(index, section.Questions.Count - 1)];
+        }
+
         RefreshTotals();
-        StatusMessage = $"Η ερώτηση {question.Code} διαγράφηκε";
+        StatusMessage = $"Το υποερώτημα {question.Code} διαγράφηκε";
+    }
+
+    private ExamSection? FindSection(ExamQuestion question) =>
+        Exam.Sections.FirstOrDefault(s => s.Questions.Contains(question));
+
+    private void MoveSection(ExamSection? section, int direction)
+    {
+        if (section is null) return;
+        var index = Exam.Sections.IndexOf(section);
+        var target = index + direction;
+        if (index < 0 || target < 0 || target >= Exam.Sections.Count) return;
+
+        Exam.Sections.Move(index, target);
+        StatusMessage = $"Το {section.Title} μετακινήθηκε {(direction < 0 ? "πάνω" : "κάτω")}";
+    }
+
+    private void DuplicateSection(ExamSection? section)
+    {
+        if (section is null) return;
+
+        var copy = CloneViaJson(section);
+        copy.Title = $"{section.Title} (αντίγραφο)";
+        Exam.Sections.Insert(Exam.Sections.IndexOf(section) + 1, copy);
+        SelectedSection = copy;
+        SelectedQuestion = copy.Questions.FirstOrDefault();
+        WorkspaceTabIndex = 1;
+        RefreshTotals();
+        StatusMessage = $"Δημιουργήθηκε αντίγραφο του {section.Title}. Έλεγξε τις μονάδες.";
+    }
+
+    private void MoveQuestion(ExamQuestion? requested, int direction)
+    {
+        var question = requested ?? SelectedQuestion;
+        if (question is null) return;
+        var section = FindSection(question);
+        if (section is null) return;
+
+        var index = section.Questions.IndexOf(question);
+        var target = index + direction;
+        if (target < 0 || target >= section.Questions.Count) return;
+
+        var codesWereSequential = HasSequentialCodes(section);
+        section.Questions.Move(index, target);
+        if (codesWereSequential) RenumberSection(section, announce: false);
+        SelectedQuestion = question;
+        StatusMessage = $"Το υποερώτημα μετακινήθηκε {(direction < 0 ? "πάνω" : "κάτω")} ({question.Code})";
+    }
+
+    private void DuplicateQuestion(ExamQuestion? requested)
+    {
+        var question = requested ?? SelectedQuestion;
+        if (question is null) return;
+        var section = FindSection(question);
+        if (section is null) return;
+
+        var copy = CloneViaJson(question);
+        var codesWereSequential = HasSequentialCodes(section);
+        section.Questions.Insert(section.Questions.IndexOf(question) + 1, copy);
+        if (codesWereSequential) RenumberSection(section, announce: false);
+        else copy.Code = $"{question.Code}′";
+
+        SelectedSection = section;
+        SelectedQuestion = copy;
+        WorkspaceTabIndex = 1;
+        RefreshTotals();
+        StatusMessage = $"Δημιουργήθηκε αντίγραφο ως {copy.Code}. Έλεγξε τις μονάδες.";
+    }
+
+    /// <summary>
+    /// Αναριθμεί τα υποερωτήματα σε Α1, Α2, Α3… Μετά από μετακίνηση/αντιγραφή/διαγραφή
+    /// καλείται μόνο αν οι κωδικοί ήταν ήδη διαδοχικοί, ώστε να μη χαλάσουν προσαρμοσμένοι
+    /// κωδικοί (π.χ. «Α1α»). Από το μενού του θέματος γίνεται πάντα.
+    /// </summary>
+    private void RenumberSection(ExamSection? section, bool announce)
+    {
+        if (section is null) return;
+
+        var prefix = GetSectionPrefix(section);
+        for (var i = 0; i < section.Questions.Count; i++)
+            section.Questions[i].Code = $"{prefix}{i + 1}";
+
+        if (announce) StatusMessage = $"Αναριθμήθηκαν τα υποερωτήματα του {section.Title}";
+    }
+
+    private static bool HasSequentialCodes(ExamSection section)
+    {
+        var prefix = GetSectionPrefix(section);
+        var numbers = new List<int>();
+        foreach (var question in section.Questions)
+        {
+            var code = question.Code?.Trim() ?? string.Empty;
+            if (!code.StartsWith(prefix, StringComparison.CurrentCultureIgnoreCase)) return false;
+            if (!int.TryParse(code[prefix.Length..], out var number)) return false;
+            numbers.Add(number);
+        }
+
+        for (var i = 0; i < numbers.Count; i++)
+            if (numbers[i] != i + 1) return false;
+        return true;
+    }
+
+    private static T CloneViaJson<T>(T source)
+    {
+        var json = JsonSerializer.Serialize(source);
+        var clone = JsonSerializer.Deserialize<T>(json) ?? throw new InvalidOperationException("Η αντιγραφή απέτυχε.");
+        if (clone is ExamQuestion question) question.NormalizeLegacyStructures();
+        if (clone is ExamSection section)
+            foreach (var item in section.Questions) item.NormalizeLegacyStructures();
+        return clone;
     }
 
     private void SelectQuestion(ExamQuestion? question)
@@ -761,7 +1198,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     private static string GetSectionPrefix(ExamSection section)
     {
-        var words = section.Title.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        // «ΘΕΜΑ Α (αντίγραφο)» → «Α»: αγνοείται ό,τι βρίσκεται σε παρενθέσεις.
+        var title = System.Text.RegularExpressions.Regex.Replace(section.Title ?? string.Empty, @"\([^)]*\)", " ");
+        var words = title.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return words.Length == 0 ? "Ε" : words[^1];
     }
 
@@ -817,8 +1256,26 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     private void Exam_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        MarkDirty();
+        if (e.PropertyName != nameof(ExamDocument.TotalPoints)) MarkDirty();
+        if (e.PropertyName == nameof(ExamDocument.GroupCount))
+        {
+            RefreshGroupNames();
+            if (PreviewGroupIndex >= Exam.GroupCount) PreviewGroupIndex = 0;
+        }
+        RaiseDerivedExamProperties();
         InvalidatePreview();
+    }
+
+    private void RaiseDerivedExamProperties()
+    {
+        Raise(nameof(TotalStatus));
+        Raise(nameof(TotalPointsText));
+        Raise(nameof(PointsOk));
+        Raise(nameof(ExamSubtitle));
+        Raise(nameof(HasGroups));
+        Raise(nameof(GroupsSummary));
+        Raise(nameof(ExportScopeLabel));
+        Raise(nameof(WindowTitle));
     }
 
     private void Section_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -890,25 +1347,31 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     private void MarkDirty() => IsDirty = true;
 
-    private bool ConfirmDiscardChanges()
+    /// <summary>
+    /// Πριν αντικατασταθεί το τρέχον διαγώνισμα: Ναι = αποθήκευση, Όχι = απόρριψη, Άκυρο = παραμονή.
+    /// </summary>
+    private async Task<bool> ConfirmDiscardChangesAsync()
     {
         if (!HasUnsavedChanges) return true;
 
         var result = MessageBox.Show(
-            "Υπάρχουν μη αποθηκευμένες αλλαγές στο τρέχον διαγώνισμα. Να συνεχίσει η ενέργεια και να απορριφθούν;",
+            "Υπάρχουν μη αποθηκευμένες αλλαγές στο τρέχον διαγώνισμα.\n\nΝα αποθηκευτούν πριν συνεχίσεις;",
             "Μη αποθηκευμένες αλλαγές",
-            MessageBoxButton.YesNo,
+            MessageBoxButton.YesNoCancel,
             MessageBoxImage.Warning);
 
-        return result == MessageBoxResult.Yes;
+        if (result == MessageBoxResult.Cancel) return false;
+        if (result == MessageBoxResult.Yes) return await SaveAsync();
+
+        _storage.ClearRecovery();
+        return true;
     }
 
     private void RefreshTotals()
     {
         foreach (var section in Exam.Sections) section.RefreshTotal();
         Exam.RefreshTotal();
-        Raise(nameof(Exam));
-        Raise(nameof(TotalStatus));
+        RaiseDerivedExamProperties();
         InvalidatePreview();
     }
 

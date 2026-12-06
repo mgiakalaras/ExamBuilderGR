@@ -36,24 +36,126 @@ public sealed class ExamStorageService
         Directory.CreateDirectory(BackupsFolder);
     }
 
-    public async Task<string> SaveExamAsync(ExamDocument exam, SchoolProfile school)
+    public string RecoveryFolder => Path.Combine(RootFolder, "Ανάκτηση");
+    private string RecoveryExamFile => Path.Combine(RecoveryFolder, "autosave.exam.json");
+    private string RecoveryInfoFile => Path.Combine(RecoveryFolder, "autosave.info.json");
+
+    /// <summary>
+    /// Προτεινόμενη διαδρομή για διαγώνισμα που δεν έχει αποθηκευτεί ποτέ.
+    /// Δεν επιστρέφει ποτέ αρχείο που ανήκει σε άλλο διαγώνισμα: αν το όνομα υπάρχει ήδη,
+    /// προστίθεται (2), (3) κ.λπ.
+    /// </summary>
+    public string GetSuggestedExamPath(ExamDocument exam, SchoolProfile school)
     {
         ArgumentNullException.ThrowIfNull(exam);
         ArgumentNullException.ThrowIfNull(school);
 
-        var schoolYear = string.IsNullOrWhiteSpace(school.SchoolYear) ? "Χωρίς σχολικό έτος" : school.SchoolYear;
-        var schoolYearFolder = Path.Combine(ExamsFolder, Sanitize(schoolYear));
-        Directory.CreateDirectory(schoolYearFolder);
+        var folder = GetSchoolYearFolder(school);
+        Directory.CreateDirectory(folder);
 
+        var baseName = GetSuggestedFileStem(exam);
+        var path = Path.Combine(folder, baseName + ".exam.json");
+        for (var counter = 2; File.Exists(path) && !FileBelongsToExam(path, exam.Id); counter++)
+            path = Path.Combine(folder, $"{baseName} ({counter}).exam.json");
+        return path;
+    }
+
+    public string GetSchoolYearFolder(SchoolProfile school)
+    {
+        var schoolYear = string.IsNullOrWhiteSpace(school.SchoolYear) ? "Χωρίς σχολικό έτος" : school.SchoolYear;
+        return Path.Combine(ExamsFolder, Sanitize(schoolYear));
+    }
+
+    public static string GetSuggestedFileStem(ExamDocument exam)
+    {
         var subject = string.IsNullOrWhiteSpace(exam.Subject) ? "Μάθημα" : exam.Subject;
         var grade = string.IsNullOrWhiteSpace(exam.Grade) ? "Τάξη" : exam.Grade;
         var title = string.IsNullOrWhiteSpace(exam.Title) ? "Διαγώνισμα" : exam.Title;
-        var fileName = $"{exam.ExamDate:yyyy-MM-dd}_{Sanitize(subject)}_{Sanitize(grade)}_{Sanitize(title)}.exam.json";
-        var path = Path.Combine(schoolYearFolder, fileName);
+        return $"{exam.ExamDate:yyyy-MM-dd}_{Sanitize(subject)}_{Sanitize(grade)}_{Sanitize(title)}";
+    }
 
+    /// <summary>
+    /// Αποθηκεύει με ασφάλεια: γράφει πρώτα προσωρινό αρχείο και μετά το μετακινεί στη θέση του,
+    /// ώστε μια διακοπή ρεύματος ή ένα σφάλμα να μην αφήσει μισογραμμένο αρχείο.
+    /// </summary>
+    public async Task SaveExamToPathAsync(ExamDocument exam, string path)
+    {
+        ArgumentNullException.ThrowIfNull(exam);
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Δεν ορίστηκε αρχείο.", nameof(path));
+
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         exam.UpdatedAt = DateTime.Now;
-        await File.WriteAllTextAsync(path, JsonSerializer.Serialize(exam, _options));
-        return path;
+
+        var tempPath = path + ".tmp";
+        await File.WriteAllTextAsync(tempPath, JsonSerializer.Serialize(exam, _options));
+        File.Move(tempPath, path, overwrite: true);
+    }
+
+    public bool FileBelongsToExam(string path, Guid examId)
+    {
+        try
+        {
+            using var stream = File.OpenRead(path);
+            using var document = JsonDocument.Parse(stream);
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                if (string.Equals(property.Name, "Id", StringComparison.OrdinalIgnoreCase) &&
+                    property.Value.ValueKind == JsonValueKind.String &&
+                    Guid.TryParse(property.Value.GetString(), out var id))
+                    return id == examId;
+            }
+        }
+        catch
+        {
+            // Μη αναγνώσιμο αρχείο: θεωρείται ξένο ώστε να μη γραφτεί από πάνω.
+        }
+
+        return false;
+    }
+
+    public sealed record RecoveryInfo(string? OriginalPath, DateTime SavedAt);
+
+    public async Task WriteRecoveryAsync(ExamDocument exam, string? originalPath)
+    {
+        Directory.CreateDirectory(RecoveryFolder);
+        var tempPath = RecoveryExamFile + ".tmp";
+        await File.WriteAllTextAsync(tempPath, JsonSerializer.Serialize(exam, _options));
+        File.Move(tempPath, RecoveryExamFile, overwrite: true);
+        await File.WriteAllTextAsync(RecoveryInfoFile,
+            JsonSerializer.Serialize(new RecoveryInfo(originalPath, DateTime.Now), _options));
+    }
+
+    public async Task<(ExamDocument Exam, RecoveryInfo Info)?> TryReadRecoveryAsync()
+    {
+        try
+        {
+            if (!File.Exists(RecoveryExamFile)) return null;
+            var exam = await LoadExamAsync(RecoveryExamFile);
+            RecoveryInfo info = new(null, File.GetLastWriteTime(RecoveryExamFile));
+            if (File.Exists(RecoveryInfoFile))
+            {
+                var json = await File.ReadAllTextAsync(RecoveryInfoFile);
+                info = JsonSerializer.Deserialize<RecoveryInfo>(json, _options) ?? info;
+            }
+            return (exam, info);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public void ClearRecovery()
+    {
+        try
+        {
+            if (File.Exists(RecoveryExamFile)) File.Delete(RecoveryExamFile);
+            if (File.Exists(RecoveryInfoFile)) File.Delete(RecoveryInfoFile);
+        }
+        catch
+        {
+            // Αν δεν σβηστεί τώρα, θα αντικατασταθεί στην επόμενη αυτόματη αποθήκευση.
+        }
     }
 
     public async Task<ExamDocument> LoadExamAsync(string path)

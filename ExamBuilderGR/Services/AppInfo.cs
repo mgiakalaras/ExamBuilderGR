@@ -3,7 +3,7 @@
 public static class AppInfo
 {
     public const string ProductName = "ExamBuilder GR";
-    public const string Version = "1.0.0";
+    public const string Version = "1.1.0";
     public const string Creator = "Μάριος Γιακαλάρας";
     public const string DevelopmentYear = "2026";
     public const string Description = "Εφαρμογή δημιουργίας, αποθήκευσης και εκτύπωσης διαγωνισμάτων και τεστ.";

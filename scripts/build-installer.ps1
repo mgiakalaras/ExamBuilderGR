@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$Runtime = "win-x64",
-    [string]$Tag = "v1.0.0",
+    [string]$Tag = "v1.1.0",
     [switch]$UploadToGitHub,
     [string]$InnoCompiler = ""
 )
@@ -27,7 +27,7 @@ foreach ($required in @($project, $solution, $installerScript)) {
 $version = $projectXml.Project.PropertyGroup.Version | Select-Object -First 1
 
 if ([string]::IsNullOrWhiteSpace($version)) {
-    $version = "1.0.0"
+    $version = "1.1.0"
 }
 
 # Convert SemVer/prerelease strings into a Windows-compatible numeric version.

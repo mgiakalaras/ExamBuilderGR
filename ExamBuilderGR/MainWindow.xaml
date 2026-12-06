@@ -12,11 +12,16 @@
         <KeyBinding Key="N" Modifiers="Control" Command="{Binding NewExamCommand}"/>
         <KeyBinding Key="O" Modifiers="Control" Command="{Binding OpenExamCommand}"/>
         <KeyBinding Key="S" Modifiers="Control" Command="{Binding SaveCommand}"/>
+        <KeyBinding Key="S" Modifiers="Control+Shift" Command="{Binding SaveAsCommand}"/>
+        <KeyBinding Key="L" Modifiers="Control" Command="{Binding OpenQuestionLibraryCommand}"/>
+        <KeyBinding Key="D" Modifiers="Control" Command="{Binding DuplicateQuestionCommand}"/>
+        <KeyBinding Key="Up" Modifiers="Alt" Command="{Binding MoveQuestionUpCommand}"/>
+        <KeyBinding Key="Down" Modifiers="Alt" Command="{Binding MoveQuestionDownCommand}"/>
         <KeyBinding Key="F1" Command="{Binding HelpCommand}"/>
     </Window.InputBindings>
     <DockPanel>
-        <Border DockPanel.Dock="Top" Background="{DynamicResource ToolbarBackgroundBrush}"
-                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+        <!-- ============ ΓΡΑΜΜΗ ΕΡΓΑΛΕΙΩΝ ============ -->
+        <Border DockPanel.Dock="Top" Background="{DynamicResource ToolbarBackgroundBrush}" Padding="12,8">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -24,114 +29,184 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="44" Height="44" CornerRadius="9" Background="White" Padding="3"
-                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,18,0">
+                    <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource PanelAltBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="4">
                         <Image Source="/ExamBuilderGR;component/Assets/ExamBuilderGR_Icon_1024.png"
                                Stretch="Uniform" SnapsToDevicePixels="True"/>
                     </Border>
-                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="ExamBuilder GR" FontWeight="SemiBold" FontSize="16"/>
-                        <TextBlock Text="Διαγωνίσματα, τεστ και κλειδιά λύσεων"
-                                   Style="{StaticResource MutedText}" FontSize="10.5"/>
+                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center" MaxWidth="260">
+                        <TextBlock Text="ExamBuilder GR" FontWeight="SemiBold" FontSize="15"/>
+                        <TextBlock Text="{Binding FileDisplayName}" ToolTip="{Binding CurrentFilePath}"
+                                   Style="{StaticResource MutedText}" FontSize="10.5" TextWrapping="NoWrap"
+                                   TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                 </StackPanel>
 
                 <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
-                              HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="14,0">
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Button Content="＋ Νέο" Command="{Binding NewExamCommand}"
-                            Style="{StaticResource SecondaryButton}" ToolTip="Νέο διαγώνισμα (Ctrl+N)"/>
-                    <Button Content="Άνοιγμα" Command="{Binding OpenExamCommand}"
-                            Style="{StaticResource SecondaryButton}" ToolTip="Άνοιγμα αρχείου (Ctrl+O)"/>
-                    <Button Content="Αποθήκευση" Command="{Binding SaveCommand}" ToolTip="Αποθήκευση (Ctrl+S)"/>
+                              VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource ToolbarButton}" Command="{Binding NewExamCommand}" ToolTip="Νέο διαγώνισμα (Ctrl+N)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE710;"/>
+                                <TextBlock Text="Νέο" Margin="7,0,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource ToolbarButton}" Click="OpenMenuButton_Click" ToolTip="Άνοιγμα αρχείου ή πρόσφατου διαγωνίσματος (Ctrl+O)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8E5;"/>
+                                <TextBlock Text="Άνοιγμα" Margin="7,0,0,0"/>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="9" Margin="6,1,0,0"/>
+                            </StackPanel>
+                            <Button.ContextMenu>
+                                <ContextMenu/>
+                            </Button.ContextMenu>
+                        </Button>
+                        <Button Style="{StaticResource ToolbarButton}" Command="{Binding SaveCommand}" ToolTip="Αποθήκευση (Ctrl+S)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE74E;"/>
+                                <TextBlock Text="Αποθήκευση" Margin="7,0,0,0"/>
+                            </StackPanel>
+                        </Button>
 
-                    <Border Width="1" Height="28" Background="{DynamicResource BorderBrush}" Margin="8,0"/>
+                        <Border Width="1" Height="22" Background="{DynamicResource BorderBrush}" Margin="8,0"/>
 
-                    <Button Content="Περιεχόμενο ▾" Click="ToolbarMenuButton_Click"
-                            Style="{StaticResource ToolbarMenuButton}">
-                        <Button.ContextMenu>
-                            <ContextMenu>
-                                <MenuItem Header="Πρότυπα διαγωνισμάτων" Command="{Binding OpenTemplatesCommand}"/>
-                                <MenuItem Header="Αποθήκευση ως πρότυπο" Command="{Binding SaveAsTemplateCommand}"/>
-                                <Separator/>
-                                <MenuItem Header="Βιβλιοθήκη ερωτήσεων" Command="{Binding OpenQuestionLibraryCommand}"/>
-                            </ContextMenu>
-                        </Button.ContextMenu>
-                    </Button>
-
-                    <Button Content="✓ Προέλεγχος" Click="Preflight_Click"
-                            Style="{StaticResource SecondaryButton}"/>
-
-                    <Button Content="Εξαγωγή ▾" Click="ToolbarMenuButton_Click"
-                            Style="{StaticResource ToolbarMenuButton}">
-                        <Button.ContextMenu>
-                            <ContextMenu>
-                                <MenuItem Header="PDF διαγωνίσματος" Click="ExportPdf_Click"/>
-                                <MenuItem Header="Εκτύπωση διαγωνίσματος" Click="Print_Click"/>
-                                <Separator/>
-                                <MenuItem Header="PDF κλειδιού λύσεων" Click="ExportAnswerKeyPdf_Click"
-                                          IsEnabled="{Binding Exam.GenerateAnswerKey}"/>
-                                <MenuItem Header="Εκτύπωση κλειδιού λύσεων" Click="PrintAnswerKey_Click"
-                                          IsEnabled="{Binding Exam.GenerateAnswerKey}"/>
-                            </ContextMenu>
-                        </Button.ContextMenu>
-                    </Button>
-
-                    <Button Content="Περισσότερα ▾" Click="ToolbarMenuButton_Click"
-                            Style="{StaticResource ToolbarMenuButton}">
-                        <Button.ContextMenu>
-                            <ContextMenu>
-                                <MenuItem Header="Άνοιγμα φακέλου διαγωνισμάτων" Command="{Binding OpenExamsFolderCommand}"/>
-                                <MenuItem Header="Άνοιγμα φακέλου δεδομένων" Command="{Binding OpenDataFolderCommand}"/>
-                                <MenuItem Header="Δημιουργία αντιγράφου ασφαλείας ZIP" Command="{Binding CreateBackupCommand}"/>
-                                <Separator/>
-                                <MenuItem Header="Ρυθμίσεις σχολείου" Command="{Binding SchoolSettingsCommand}"/>
-                                <Separator/>
-                                <MenuItem Header="Βοήθεια και οδηγός χρήσης" Command="{Binding HelpCommand}" InputGestureText="F1"/>
-                                <MenuItem Header="Σχετικά με την εφαρμογή" Command="{Binding AboutCommand}"/>
-                            </ContextMenu>
-                        </Button.ContextMenu>
-                    </Button>
-
-                    <Button Content="? Βοήθεια" Command="{Binding HelpCommand}"
-                            Style="{StaticResource SecondaryButton}" ToolTip="Βοήθεια και οδηγός χρήσης (F1)"/>
+                        <Button Style="{StaticResource ToolbarButton}" Command="{Binding OpenQuestionLibraryCommand}"
+                                ToolTip="Βιβλιοθήκη ερωτήσεων (Ctrl+L)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8F1;"/>
+                                <TextBlock Text="Βιβλιοθήκη" Margin="7,0,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource ToolbarButton}" Click="ToolbarMenuButton_Click" ToolTip="Πρότυπα διαγωνισμάτων">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8A5;"/>
+                                <TextBlock Text="Πρότυπα" Margin="7,0,0,0"/>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="9" Margin="6,1,0,0"/>
+                            </StackPanel>
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Νέο από πρότυπο…" Tag="&#xE8A5;" Command="{Binding OpenTemplatesCommand}"/>
+                                    <MenuItem Header="Αποθήκευση ως πρότυπο…" Tag="&#xE792;" Command="{Binding SaveAsTemplateCommand}"/>
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <Button Style="{StaticResource ToolbarButton}" Click="Preflight_Click"
+                                ToolTip="Έλεγχος για κενά, λάθος μονάδες και ελλείψεις πριν την εκτύπωση">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8FB;"/>
+                                <TextBlock Text="Προέλεγχος" Margin="7,0,0,0"/>
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
                 </ScrollViewer>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="Θέμα" Style="{StaticResource MutedText}" FontSize="10" Margin="0,0,7,0"
-                               VerticalAlignment="Center"/>
-                    <ComboBox Width="135" ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}"/>
+                    <Button Click="ToolbarMenuButton_Click" Padding="13,7" Margin="0,0,8,0"
+                            ToolTip="PDF και εκτύπωση διαγωνίσματος ή κλειδιού λύσεων">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE749;"/>
+                            <TextBlock Text="Εξαγωγή" Margin="7,0,0,0"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="9" Margin="7,1,0,0"/>
+                        </StackPanel>
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="{Binding ExportScopeLabel}" IsEnabled="False" Tag="&#xE716;"
+                                          Visibility="{Binding HasGroups, Converter={StaticResource BoolToVisibility}}"/>
+                                <MenuItem Header="PDF διαγωνίσματος" Tag="&#xEA90;" Click="ExportPdf_Click"/>
+                                <MenuItem Header="Εκτύπωση διαγωνίσματος" Tag="&#xE749;" Click="Print_Click"/>
+                                <Separator/>
+                                <MenuItem Header="PDF κλειδιού λύσεων" Tag="&#xE8D7;" Click="ExportAnswerKeyPdf_Click"
+                                          IsEnabled="{Binding Exam.GenerateAnswerKey}"/>
+                                <MenuItem Header="Εκτύπωση κλειδιού λύσεων" Tag="&#xE749;" Click="PrintAnswerKey_Click"
+                                          IsEnabled="{Binding Exam.GenerateAnswerKey}"/>
+                                <Separator Visibility="{Binding HasGroups, Converter={StaticResource BoolToVisibility}}"/>
+                                <MenuItem Header="Όλες οι ομάδες: PDF διαγωνίσματος" Tag="&#xE8A9;" Click="ExportAllGroupsPdf_Click"
+                                          Visibility="{Binding HasGroups, Converter={StaticResource BoolToVisibility}}"/>
+                                <MenuItem Header="Όλες οι ομάδες: εκτύπωση διαγωνίσματος" Tag="&#xE749;" Click="PrintAllGroups_Click"
+                                          Visibility="{Binding HasGroups, Converter={StaticResource BoolToVisibility}}"/>
+                                <MenuItem Header="Όλες οι ομάδες: PDF κλειδιών λύσεων" Tag="&#xE8D7;" Click="ExportAllGroupsAnswerKeyPdf_Click"
+                                          IsEnabled="{Binding Exam.GenerateAnswerKey}"
+                                          Visibility="{Binding HasGroups, Converter={StaticResource BoolToVisibility}}"/>
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+
+                    <Button Style="{StaticResource IconButton}" Content="&#xE790;" Click="ThemeMenuButton_Click" ToolTip="Θέμα εμφάνισης">
+                        <Button.ContextMenu>
+                            <ContextMenu/>
+                        </Button.ContextMenu>
+                    </Button>
+                    <Button Style="{StaticResource IconButton}" Content="&#xE713;" Command="{Binding SchoolSettingsCommand}"
+                            ToolTip="Ρυθμίσεις σχολείου και εντύπου"/>
+                    <Button Style="{StaticResource IconButton}" Content="&#xE897;" Command="{Binding HelpCommand}"
+                            ToolTip="Βοήθεια και οδηγός χρήσης (F1)"/>
+                    <Button Style="{StaticResource IconButton}" Content="&#xE712;" Click="ToolbarMenuButton_Click" ToolTip="Περισσότερα">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Αποθήκευση ως…" Tag="&#xE792;" Command="{Binding SaveAsCommand}" InputGestureText="Ctrl+Shift+S"/>
+                                <Separator/>
+                                <MenuItem Header="Φάκελος διαγωνισμάτων" Tag="&#xE8B7;" Command="{Binding OpenExamsFolderCommand}"/>
+                                <MenuItem Header="Φάκελος δεδομένων" Tag="&#xE8B7;" Command="{Binding OpenDataFolderCommand}"/>
+                                <MenuItem Header="Αντίγραφο ασφαλείας ZIP" Tag="&#xE7B8;" Command="{Binding CreateBackupCommand}"/>
+                                <Separator/>
+                                <MenuItem Header="Σχετικά με την εφαρμογή" Tag="&#xE946;" Command="{Binding AboutCommand}"/>
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
                 </StackPanel>
             </Grid>
         </Border>
+        <Border DockPanel.Dock="Top" Height="2" Background="{DynamicResource AccentGradientBrush}" Opacity="0.9"/>
 
-        <StatusBar DockPanel.Dock="Bottom" Background="{DynamicResource ToolbarBackgroundBrush}"
-                   BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
-            <StatusBarItem><TextBlock Text="{Binding StatusMessage}"/></StatusBarItem>
-            <Separator/>
-            <StatusBarItem><TextBlock Text="Σύνολο μονάδων:"/></StatusBarItem>
-            <StatusBarItem><TextBlock Text="{Binding Exam.TotalPoints}" FontWeight="Bold"/></StatusBarItem>
-            <StatusBarItem><TextBlock Text="/ 100"/></StatusBarItem>
-            <Separator/>
-            <StatusBarItem><TextBlock Text="{Binding TotalStatus}"/></StatusBarItem>
-            <Separator/>
-            <StatusBarItem>
-                <TextBlock Text="{Binding DocumentState}" FontWeight="SemiBold">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsDirty}" Value="True">
-                                    <Setter Property="Foreground" Value="#F59E0B"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-            </StatusBarItem>
-        </StatusBar>
+        <!-- ============ ΓΡΑΜΜΗ ΚΑΤΑΣΤΑΣΗΣ ============ -->
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource ToolbarBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="12,5">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource MutedText}" FontSize="11.5"
+                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                           ToolTip="{Binding StatusMessage}"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Style="{StaticResource Pill}" Margin="10,0,0,0"
+                            Visibility="{Binding HasGroups, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock FontSize="11" Text="{Binding GroupsSummary}"/>
+                    </Border>
+                    <Border Margin="8,0,0,0" CornerRadius="10" Padding="8,2">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="{DynamicResource DangerSoftBrush}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding PointsOk}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock FontSize="11" ToolTip="{Binding TotalStatus}">
+                            <Run Text="Μονάδες "/><Run Text="{Binding TotalPointsText, Mode=OneWay}" FontWeight="Bold"/>
+                        </TextBlock>
+                    </Border>
+                    <TextBlock Text="{Binding DocumentState}" FontWeight="SemiBold" FontSize="11" Margin="12,0,0,0"
+                               VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsDirty}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </Grid>
+        </Border>
 
         <Grid>
             <Grid.ColumnDefinitions>
@@ -142,114 +217,186 @@
                 <ColumnDefinition Width="500" MinWidth="390" MaxWidth="720"/>
             </Grid.ColumnDefinitions>
 
-            <!-- ΔΟΜΗ ΔΙΑΓΩΝΙΣΜΑΤΟΣ -->
-            <Border Grid.Column="0" Background="{DynamicResource SidebarBackgroundBrush}"
-                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0" Padding="10">
+            <!-- ============ ΔΟΜΗ ΔΙΑΓΩΝΙΣΜΑΤΟΣ ============ -->
+            <Border Grid.Column="0" Background="{DynamicResource SidebarBackgroundBrush}" Padding="10,12,6,10">
                 <DockPanel>
-                    <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-                        <Border Style="{StaticResource PanelBorder}" Padding="10">
-                            <StackPanel>
-                                <TextBlock Text="{Binding School.SchoolYear}" FontWeight="SemiBold"/>
-                                <TextBlock Text="{Binding School.TeacherName}" Style="{StaticResource MutedText}"
-                                           FontSize="10.5" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
-                                <Separator Margin="0,8,0,6"/>
-                                <TextBlock Text="{Binding AppSignature}" Style="{StaticResource MutedText}"
-                                           FontSize="9.5" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
+                    <Border DockPanel.Dock="Bottom" Margin="0,10,4,0" Padding="10,8" CornerRadius="8"
+                            Background="{DynamicResource PanelBackgroundBrush}">
+                        <StackPanel>
+                            <TextBlock FontSize="11" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap">
+                                <Run Text="{Binding School.SchoolYear, Mode=OneWay}" FontWeight="SemiBold"/>
+                                <Run Text="·" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <Run Text="{Binding School.TeacherName, Mode=OneWay}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            </TextBlock>
+                            <TextBlock Text="{Binding AppSignature}" Style="{StaticResource MutedText}" FontSize="9.5" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Border>
 
-                    <StackPanel DockPanel.Dock="Top">
-                        <Grid Margin="4,1,2,8">
+                    <StackPanel DockPanel.Dock="Top" Margin="2,0,4,10">
+                        <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Text="ΔΟΜΗ ΔΙΑΓΩΝΙΣΜΑΤΟΣ" Style="{StaticResource MutedText}" FontSize="10"/>
-                                <TextBlock Text="{Binding Exam.Title}" FontWeight="SemiBold" Margin="0,4,0,0"
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="ΔΟΜΗ ΔΙΑΓΩΝΙΣΜΑΤΟΣ" Style="{StaticResource OverlineText}"/>
+                                <TextBlock Text="{Binding Exam.Title}" FontWeight="SemiBold" Margin="0,3,0,0" TextWrapping="NoWrap"
                                            TextTrimming="CharacterEllipsis" ToolTip="{Binding Exam.Title}"/>
                             </StackPanel>
-                            <Button Grid.Column="1" Content="＋ Θέμα" Command="{Binding AddSectionCommand}"
-                                    Style="{StaticResource CompactIconButton}" Margin="8,0,0,0"/>
+                            <Button Grid.Column="1" Style="{StaticResource IconButton}" Content="&#xE710;"
+                                    Command="{Binding AddSectionCommand}" ToolTip="Νέο θέμα"/>
                         </Grid>
-                        <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="6" Padding="9,6" Margin="2,0,2,9">
-                            <TextBlock FontSize="10.5">
-                                <Run Text="{Binding Exam.TotalPoints, Mode=OneWay}" FontWeight="Bold"/>
-                                <Run Text=" / 100 μονάδες"/>
-                                <Run Text="  ·  "/>
+                        <Border Margin="0,9,0,0" CornerRadius="7" Padding="9,6">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{DynamicResource DangerSoftBrush}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding PointsOk}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock FontSize="11" ToolTip="{Binding TotalStatus}">
+                                <Run Text="{Binding TotalPointsText, Mode=OneWay}" FontWeight="Bold"/>
+                                <Run Text=" μονάδες  ·  "/>
                                 <Run Text="{Binding Exam.Sections.Count, Mode=OneWay}" FontWeight="Bold"/>
                                 <Run Text=" θέματα"/>
                             </TextBlock>
                         </Border>
                     </StackPanel>
 
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel>
-                            <ItemsControl ItemsSource="{Binding Exam.Sections}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Style="{StaticResource PanelBorder}" Padding="8" Margin="2,0,2,8">
-                                            <StackPanel>
-                                                <Grid Margin="2,0,2,4">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                                    <Border Grid.Column="1" Background="{DynamicResource AccentSoftBrush}" CornerRadius="5"
-                                                            Padding="7,2" Margin="5,0,2,0" VerticalAlignment="Center">
-                                                        <StackPanel Orientation="Horizontal">
-                                                            <TextBlock Text="{Binding TotalPoints, Mode=OneWay}" FontWeight="Bold"/>
-                                                            <TextBlock Text=" μ."/>
-                                                        </StackPanel>
-                                                    </Border>
-                                                    <Button Grid.Column="2" Content="⚙" Padding="7,2" Margin="4,0,0,0"
-                                                            ToolTip="Ρυθμίσεις θέματος" Style="{StaticResource SecondaryButton}"
-                                                            Click="OpenSectionSettings_Click"/>
-                                                    <Button Grid.Column="3" Content="×" Padding="6,2" Margin="4,0,0,0"
-                                                            ToolTip="Διαγραφή θέματος" Style="{StaticResource DangerButton}"
-                                                            Command="{Binding DataContext.DeleteSectionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                            CommandParameter="{Binding}"/>
-                                                </Grid>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
+                        <ItemsControl ItemsSource="{Binding Exam.Sections}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource PanelBorder}" Padding="6" Margin="0,0,0,8">
+                                        <StackPanel>
+                                            <Grid Margin="4,0,0,4">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                                <Border Grid.Column="1" Style="{StaticResource Pill}" Margin="6,0,2,0">
+                                                    <TextBlock FontSize="11" FontWeight="SemiBold">
+                                                        <Run Text="{Binding TotalPoints, Mode=OneWay}"/><Run Text=" μ."/>
+                                                    </TextBlock>
+                                                </Border>
+                                                <Button Grid.Column="2" Style="{StaticResource SmallIconButton}" Content="&#xE712;"
+                                                        ToolTip="Ενέργειες θέματος" Click="ItemMenuButton_Click"
+                                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                                                    <Button.ContextMenu>
+                                                        <ContextMenu>
+                                                            <MenuItem Header="Ρυθμίσεις θέματος…" Tag="&#xE713;" Click="OpenSectionSettings_Click"/>
+                                                            <Separator/>
+                                                            <MenuItem Header="Μετακίνηση πάνω" Tag="&#xE74A;"
+                                                                      Command="{Binding PlacementTarget.Tag.MoveSectionUpCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding}"/>
+                                                            <MenuItem Header="Μετακίνηση κάτω" Tag="&#xE74B;"
+                                                                      Command="{Binding PlacementTarget.Tag.MoveSectionDownCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding}"/>
+                                                            <MenuItem Header="Αντίγραφο θέματος" Tag="&#xE8C8;"
+                                                                      Command="{Binding PlacementTarget.Tag.DuplicateSectionCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding}"/>
+                                                            <MenuItem Header="Αναρίθμηση υποερωτημάτων" Tag="&#xE8CB;"
+                                                                      Command="{Binding PlacementTarget.Tag.RenumberSectionCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding}"/>
+                                                            <Separator/>
+                                                            <MenuItem Header="Διαγραφή θέματος" Tag="&#xE74D;"
+                                                                      Command="{Binding PlacementTarget.Tag.DeleteSectionCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding}"/>
+                                                        </ContextMenu>
+                                                    </Button.ContextMenu>
+                                                </Button>
+                                            </Grid>
 
-                                                <ItemsControl ItemsSource="{Binding Questions}">
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <Button Style="{StaticResource SecondaryButton}" Margin="0,2" Padding="8,5"
-                                                                    HorizontalContentAlignment="Left"
-                                                                    Command="{Binding DataContext.SelectQuestionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                    CommandParameter="{Binding}">
-                                                                <StackPanel Orientation="Horizontal">
-                                                                    <TextBlock Text="{Binding Code}" FontWeight="SemiBold"/>
-                                                                    <TextBlock Text="  ·  "/>
-                                                                    <TextBlock Text="{Binding Points}"/>
-                                                                    <TextBlock Text=" μ."/>
-                                                                </StackPanel>
-                                                            </Button>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
+                                            <ItemsControl ItemsSource="{Binding Questions}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Button Margin="0,1" Padding="8,6" HorizontalContentAlignment="Stretch"
+                                                                Command="{Binding DataContext.SelectQuestionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}"
+                                                                Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                ToolTip="{Binding Text}">
+                                                            <Button.Style>
+                                                                <Style TargetType="Button" BasedOn="{StaticResource NavigationButton}">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Value="True">
+                                                                            <DataTrigger.Binding>
+                                                                                <MultiBinding Converter="{StaticResource ReferenceEquals}">
+                                                                                    <Binding/>
+                                                                                    <Binding Path="DataContext.SelectedQuestion" RelativeSource="{RelativeSource AncestorType=Window}"/>
+                                                                                </MultiBinding>
+                                                                            </DataTrigger.Binding>
+                                                                            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                                                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                                                            <Setter Property="BorderThickness" Value="3,0,0,0"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Button.Style>
+                                                            <Button.ContextMenu>
+                                                                <ContextMenu>
+                                                                    <MenuItem Header="Μετακίνηση πάνω" Tag="&#xE74A;" InputGestureText="Alt+↑"
+                                                                              Command="{Binding PlacementTarget.Tag.MoveQuestionUpCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                              CommandParameter="{Binding}"/>
+                                                                    <MenuItem Header="Μετακίνηση κάτω" Tag="&#xE74B;" InputGestureText="Alt+↓"
+                                                                              Command="{Binding PlacementTarget.Tag.MoveQuestionDownCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                              CommandParameter="{Binding}"/>
+                                                                    <MenuItem Header="Αντίγραφο υποερωτήματος" Tag="&#xE8C8;" InputGestureText="Ctrl+D"
+                                                                              Command="{Binding PlacementTarget.Tag.DuplicateQuestionCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                              CommandParameter="{Binding}"/>
+                                                                    <MenuItem Header="Αποθήκευση στη βιβλιοθήκη" Tag="&#xE734;"
+                                                                              Command="{Binding PlacementTarget.Tag.SaveQuestionToLibraryCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                              CommandParameter="{Binding}"/>
+                                                                    <Separator/>
+                                                                    <MenuItem Header="Διαγραφή υποερωτήματος" Tag="&#xE74D;"
+                                                                              Command="{Binding PlacementTarget.Tag.DeleteQuestionCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                              CommandParameter="{Binding}"/>
+                                                                </ContextMenu>
+                                                            </Button.ContextMenu>
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Text="{Binding Code}" FontWeight="SemiBold" MinWidth="26"/>
+                                                                <TextBlock Grid.Column="1" Text="{Binding Type, Converter={StaticResource QuestionTypeShort}}"
+                                                                           Style="{StaticResource MutedText}" FontSize="11" Margin="6,0,6,0"
+                                                                           VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                                                <TextBlock Grid.Column="2" Style="{StaticResource MutedText}" FontSize="11.5" VerticalAlignment="Center">
+                                                                    <Run Text="{Binding Points, Mode=OneWay}"/><Run Text=" μ."/>
+                                                                </TextBlock>
+                                                            </Grid>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
 
-                                                <Button Content="+ Ερώτηση" Padding="8,4" Margin="0,5,0,0"
-                                                        Style="{StaticResource NavigationButton}"
-                                                        Command="{Binding DataContext.AddQuestionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                        CommandParameter="{Binding}"/>
-                                            </StackPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
+                                            <Button Padding="8,5" Margin="0,3,0,0" Style="{StaticResource NavigationButton}"
+                                                    Foreground="{DynamicResource TextSecondaryBrush}"
+                                                    Command="{Binding DataContext.AddQuestionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="11"/>
+                                                    <TextBlock Text="Υποερώτημα" Margin="7,0,0,0" Style="{StaticResource MutedText}"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </ScrollViewer>
                 </DockPanel>
             </Border>
 
             <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch"
-                          Background="{DynamicResource BorderBrush}" ResizeDirection="Columns"
-                          ResizeBehavior="PreviousAndNext" ShowsPreview="True"/>
+                          ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"/>
 
             <!-- EDITOR -->
             <Grid Grid.Column="2" Background="{DynamicResource AppBackgroundBrush}">
@@ -259,33 +406,46 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <Grid Grid.Row="0" Margin="18,14,18,8">
+                <Grid Grid.Row="0" Margin="18,14,18,10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock Text="Χώρος εργασίας διαγωνίσματος" FontSize="22" FontWeight="SemiBold"/>
-                        <TextBlock Text="Τα στοιχεία, η επεξεργασία και οι εικόνες έχουν πλέον ξεχωριστές κεντρικές καρτέλες."
-                                   Style="{StaticResource MutedText}" Margin="0,3,0,0"/>
+                        <TextBlock Text="{Binding Exam.Title}" FontSize="21" FontWeight="SemiBold" TextWrapping="NoWrap"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding ExamSubtitle}" Style="{StaticResource MutedText}" Margin="0,2,0,0"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
-                    <Border Grid.Column="1" Background="{DynamicResource AccentSoftBrush}" CornerRadius="7"
-                            Padding="10,6" VerticalAlignment="Center" Margin="12,0,0,0">
-                        <TextBlock FontWeight="SemiBold">
-                            <Run Text="{Binding Exam.TotalPoints, Mode=OneWay}"/>
-                            <Run Text=" / 100 μονάδες"/>
+                    <Border Grid.Column="1" CornerRadius="8" Padding="12,6" VerticalAlignment="Center" Margin="12,0,0,0">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="{DynamicResource DangerSoftBrush}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding PointsOk}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock FontWeight="SemiBold" ToolTip="{Binding TotalStatus}">
+                            <Run Text="{Binding TotalPointsText, Mode=OneWay}"/>
+                            <Run Text=" μονάδες"/>
                         </TextBlock>
                     </Border>
                 </Grid>
 
                 <TabControl Grid.Row="1" Margin="18,0,18,8" Style="{StaticResource EditorTabControl}" SelectedIndex="{Binding WorkspaceTabIndex, Mode=TwoWay}">
-                    <TabItem Header="Στοιχεία διαγωνίσματος" Style="{StaticResource EditorTabItem}">
+                    <TabItem Style="{StaticResource EditorTabItem}">
+                        <TabItem.Header>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8A5;" FontSize="12"/>
+                                <TextBlock Text="Στοιχεία" Margin="7,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
+                            </StackPanel>
+                        </TabItem.Header>
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="16">
                             <StackPanel MaxWidth="980" HorizontalAlignment="Stretch">
-                                <TextBlock Text="Στοιχεία και ρυθμίσεις διαγωνίσματος" FontSize="19" FontWeight="SemiBold"/>
-                                <TextBlock Text="Τα στοιχεία της εξέτασης και η δημιουργία του προαιρετικού κλειδιού λύσεων βρίσκονται συγκεντρωμένα εδώ."
-                                           Style="{StaticResource MutedText}" Margin="0,3,0,12"/>
-                                <Border Style="{StaticResource PanelBorder}" Padding="16">
+                                <Border Style="{StaticResource EditorCard}" Padding="16">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -301,23 +461,24 @@
                                             <RowDefinition Height="Auto"/>
                                         </Grid.RowDefinitions>
 
-                                        <TextBlock Text="Τίτλος" Style="{StaticResource MutedText}"/>
+                                        <TextBlock Text="Τίτλος" Style="{StaticResource FieldLabel}"/>
                                         <TextBox Grid.Row="1" Text="{Binding Exam.Title, UpdateSourceTrigger=PropertyChanged}" Margin="0,5,8,12"/>
-                                        <TextBlock Grid.Column="1" Text="Μάθημα" Style="{StaticResource MutedText}"/>
+                                        <TextBlock Grid.Column="1" Text="Μάθημα" Style="{StaticResource FieldLabel}"/>
                                         <TextBox Grid.Column="1" Grid.Row="1" Text="{Binding Exam.Subject, UpdateSourceTrigger=PropertyChanged}" Margin="0,5,8,12"/>
-                                        <TextBlock Grid.Column="2" Text="Ημερομηνία" Style="{StaticResource MutedText}"/>
+                                        <TextBlock Grid.Column="2" Text="Ημερομηνία" Style="{StaticResource FieldLabel}"/>
                                         <DatePicker Grid.Column="2" Grid.Row="1" SelectedDate="{Binding Exam.ExamDate}" Margin="0,5,0,12"/>
 
-                                        <TextBlock Grid.Row="2" Text="Τάξη" Style="{StaticResource MutedText}"/>
+                                        <TextBlock Grid.Row="2" Text="Τάξη" Style="{StaticResource FieldLabel}"/>
                                         <TextBox Grid.Row="3" Text="{Binding Exam.Grade, UpdateSourceTrigger=PropertyChanged}" Margin="0,5,8,12"/>
-                                        <TextBlock Grid.Column="1" Grid.Row="2" Text="Τμήμα" Style="{StaticResource MutedText}"/>
+                                        <TextBlock Grid.Column="1" Grid.Row="2" Text="Τμήμα" Style="{StaticResource FieldLabel}"/>
                                         <TextBox Grid.Column="1" Grid.Row="3" Text="{Binding Exam.ClassSection, UpdateSourceTrigger=PropertyChanged}" Margin="0,5,8,12"/>
-                                        <TextBlock Grid.Column="2" Grid.Row="2" Text="Κατεύθυνση / Προσανατολισμός" Style="{StaticResource MutedText}"/>
+                                        <TextBlock Grid.Column="2" Grid.Row="2" Text="Κατεύθυνση / Προσανατολισμός" Style="{StaticResource FieldLabel}"/>
                                         <TextBox Grid.Column="2" Grid.Row="3" Text="{Binding Exam.Orientation, UpdateSourceTrigger=PropertyChanged}" Margin="0,5,0,12"/>
 
-                                        <TextBlock Grid.Row="4" Text="Διάρκεια (λεπτά)" Style="{StaticResource MutedText}"/>
-                                        <TextBox Grid.Row="5" Text="{Binding Exam.DurationMinutes, UpdateSourceTrigger=PropertyChanged}" Margin="0,5,8,0"/>
-                                        <TextBlock Grid.Column="1" Grid.Row="4" Grid.ColumnSpan="2" Text="Γενικές οδηγίες" Style="{StaticResource MutedText}"/>
+                                        <TextBlock Grid.Row="4" Text="Διάρκεια (λεπτά)" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox Grid.Row="5" Text="{Binding Exam.DurationMinutes, UpdateSourceTrigger=PropertyChanged}" Margin="0,5,8,0"
+                                                 VerticalAlignment="Top"/>
+                                        <TextBlock Grid.Column="1" Grid.Row="4" Grid.ColumnSpan="2" Text="Γενικές οδηγίες" Style="{StaticResource FieldLabel}"/>
                                         <TextBox Grid.Column="1" Grid.Row="5" Grid.ColumnSpan="2"
                                                  Text="{Binding Exam.Instructions, UpdateSourceTrigger=PropertyChanged}"
                                                  Margin="0,5,0,0" MinHeight="80" AcceptsReturn="True" TextWrapping="Wrap"
@@ -325,25 +486,46 @@
                                     </Grid>
                                 </Border>
 
-                                <Border Style="{StaticResource PanelBorder}" Padding="16" Margin="0,12,0,0">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel>
-                                            <TextBlock Text="Κλειδί λύσεων" FontWeight="SemiBold" FontSize="15"/>
-                                            <TextBlock Text="Η επιλογή αυτή ενεργοποιεί την προεπισκόπηση, την εκτύπωση και το PDF των λύσεων."
-                                                       Style="{StaticResource MutedText}" FontSize="11" Margin="0,3,16,0"/>
-                                        </StackPanel>
-                                        <CheckBox Grid.Column="1" Content="Δημιουργία προαιρετικού κλειδιού λύσεων"
-                                                  IsChecked="{Binding Exam.GenerateAnswerKey}" VerticalAlignment="Center"/>
-                                    </Grid>
+                                <Border Style="{StaticResource EditorCard}" Padding="16">
+                                    <StackPanel>
+                                        <TextBlock Text="Βαθμολογία, ομάδες και λύσεις" Style="{StaticResource EditorSectionTitle}" Margin="0,0,0,12"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,8,0">
+                                                <TextBlock Text="Κλίμακα βαθμολογίας" Style="{StaticResource FieldLabel}"/>
+                                                <ComboBox ItemsSource="{Binding ScaleOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                          SelectedValue="{Binding Exam.MaxPoints}" Margin="0,5,0,0"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                                                <TextBlock Text="Ομάδες" Style="{StaticResource FieldLabel}"/>
+                                                <ComboBox ItemsSource="{Binding GroupCountOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                          SelectedValue="{Binding Exam.GroupCount}" Margin="0,5,0,0"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="Κλειδί λύσεων" Style="{StaticResource FieldLabel}"/>
+                                                <CheckBox Style="{StaticResource SwitchCheckBox}" Content="Δημιουργία κλειδιού"
+                                                          IsChecked="{Binding Exam.GenerateAnswerKey}" Margin="0,11,0,0"
+                                                          HorizontalAlignment="Left"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock Style="{StaticResource MutedText}" FontSize="11.5" Margin="0,12,0,0"
+                                                   Text="Στις ομάδες Β, Γ, Δ ανακατεύονται οι προτάσεις Σ/Λ, οι επιλογές πολλαπλής, οι στήλες αντιστοίχισης και οι προτάσεις συμπλήρωσης κενού. Κάθε ομάδα έχει το δικό της κλειδί λύσεων. Την ομάδα που βλέπεις τη διαλέγεις πάνω από την προεπισκόπηση."/>
+                                    </StackPanel>
                                 </Border>
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>
-                    <TabItem Header="Επεξεργασία" Style="{StaticResource EditorTabItem}">
+                    <TabItem Style="{StaticResource EditorTabItem}">
+                        <TabItem.Header>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE70F;" FontSize="12"/>
+                                <TextBlock Text="Επεξεργασία" Margin="7,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
+                            </StackPanel>
+                        </TabItem.Header>
                         <Grid Margin="12">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -351,35 +533,34 @@
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
 
-                            <Border Grid.Row="0" Style="{StaticResource PanelBorder}" Padding="14">
+                            <!-- Θέμα: τίτλος, κεντρική εκφώνηση και σύνολο σε μία συμπαγή κάρτα. -->
+                            <Border Grid.Row="0" Style="{StaticResource EditorCard}" Padding="12" Margin="0">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="180"/>
                                         <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="170"/>
+                                        <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel>
-                                        <TextBlock Text="Επεξεργασία ερωτήματος" FontSize="17" FontWeight="SemiBold"/>
-                                        <TextBlock Text="Η κεντρική εκφώνηση του θέματος προηγείται των υποερωτημάτων Α1, Α2, Α3 κ.λπ."
-                                                   Style="{StaticResource MutedText}" FontSize="11" Margin="0,3,0,10"/>
-                                        <TextBlock Text="Τίτλος θέματος" Style="{StaticResource MutedText}"/>
-                                        <TextBox Text="{Binding SelectedSection.Title, UpdateSourceTrigger=PropertyChanged}" Margin="0,5,8,9"/>
-                                        <TextBlock Text="Κεντρική εκφώνηση / σενάριο" Style="{StaticResource MutedText}"/>
-                                        <TextBox Text="{Binding SelectedSection.IntroText, UpdateSourceTrigger=PropertyChanged}"
-                                                 MinHeight="76" AcceptsReturn="True" TextWrapping="Wrap" Margin="0,5,8,0"
-                                                 VerticalContentAlignment="Top"/>
+                                    <StackPanel Margin="0,0,10,0">
+                                        <TextBlock Text="Θέμα" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox Text="{Binding SelectedSection.Title, UpdateSourceTrigger=PropertyChanged}" Margin="0,5,0,0"/>
                                     </StackPanel>
-                                    <Border Grid.Column="1" Background="{DynamicResource AccentSoftBrush}" CornerRadius="7"
-                                            Padding="12" Margin="8,0,0,0" VerticalAlignment="Stretch">
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="Σύνολο θέματος" Style="{StaticResource MutedText}" HorizontalAlignment="Center"/>
-                                            <TextBlock Text="{Binding SelectedSection.TotalPoints, Mode=OneWay}" FontSize="28"
-                                                       FontWeight="Bold" HorizontalAlignment="Center" Margin="0,4,0,0"/>
-                                            <TextBlock Text="μονάδες" HorizontalAlignment="Center"/>
-                                            <Button Content="⚙ Αναλυτικές ρυθμίσεις" Click="OpenSectionSettings_Click"
-                                                    Tag="{Binding SelectedSection}" Style="{StaticResource SecondaryButton}"
-                                                    HorizontalAlignment="Stretch" Margin="0,12,0,0"/>
-                                        </StackPanel>
-                                    </Border>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="Κεντρική εκφώνηση / σενάριο (προαιρετικό, πριν από τα υποερωτήματα)" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox Text="{Binding SelectedSection.IntroText, UpdateSourceTrigger=PropertyChanged}"
+                                                 MinHeight="34" MaxHeight="140" AcceptsReturn="True" TextWrapping="Wrap" Margin="0,5,0,0"
+                                                 VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Bottom" Orientation="Horizontal">
+                                        <Border Style="{StaticResource Pill}" Padding="10,6" CornerRadius="7">
+                                            <TextBlock FontWeight="SemiBold">
+                                                <Run Text="{Binding SelectedSection.TotalPoints, Mode=OneWay}"/><Run Text=" μ."/>
+                                            </TextBlock>
+                                        </Border>
+                                        <Button Style="{StaticResource IconButton}" Content="&#xE713;" Margin="6,0,0,0"
+                                                Click="OpenSectionSettings_Click" Tag="{Binding SelectedSection}"
+                                                ToolTip="Αναλυτικές ρυθμίσεις θέματος"/>
+                                    </StackPanel>
                                 </Grid>
                             </Border>
 
@@ -396,29 +577,36 @@
                                 </Grid.Style>
                 <Border Style="{StaticResource PanelBorder}" Padding="0" Margin="0">
                     <DockPanel>
-                        <Border DockPanel.Dock="Top" Padding="15,11" Background="{DynamicResource AccentSoftBrush}"
-                                CornerRadius="8,8,0,0">
+                        <Border DockPanel.Dock="Top" Padding="14,9" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel>
-                                    <TextBlock Text="Επεξεργασία υποερωτήματος" FontSize="17" FontWeight="SemiBold"/>
-                                    <TextBlock Style="{StaticResource MutedText}" FontSize="11" Margin="0,3,0,0">
-                                        <Run Text="{Binding SelectedSection.Title, Mode=OneWay}"/>
-                                        <Run Text="  ›  "/>
-                                        <Run Text="{Binding SelectedQuestion.Code, Mode=OneWay}" FontWeight="SemiBold"/>
-                                        <Run Text="  ·  "/>
-                                        <Run Text="{Binding SelectedQuestion.Points, Mode=OneWay}" FontWeight="SemiBold"/>
-                                        <Run Text=" μονάδες"/>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center">
+                                        <Run Text="{Binding SelectedSection.Title, Mode=OneWay}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                        <Run Text=" › " Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                        <Run Text="{Binding SelectedQuestion.Code, Mode=OneWay}"/>
                                     </TextBlock>
+                                    <Border Style="{StaticResource Pill}" Margin="10,0,0,0">
+                                        <TextBlock FontSize="11.5" FontWeight="SemiBold">
+                                            <Run Text="{Binding SelectedQuestion.Points, Mode=OneWay}"/><Run Text=" μονάδες"/>
+                                        </TextBlock>
+                                    </Border>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button Content="☆ Βιβλιοθήκη" Command="{Binding SaveQuestionToLibraryCommand}"
-                                            Style="{StaticResource CompactSecondaryButton}"/>
-                                    <Button Content="× Διαγραφή" Command="{Binding DeleteQuestionCommand}"
-                                            Style="{StaticResource CompactDangerButton}"/>
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE74A;" Command="{Binding MoveQuestionUpCommand}"
+                                            ToolTip="Μετακίνηση πάνω (Alt+↑)"/>
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE74B;" Command="{Binding MoveQuestionDownCommand}"
+                                            ToolTip="Μετακίνηση κάτω (Alt+↓)"/>
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE8C8;" Command="{Binding DuplicateQuestionCommand}"
+                                            ToolTip="Αντίγραφο υποερωτήματος (Ctrl+D)"/>
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE734;" Command="{Binding SaveQuestionToLibraryCommand}"
+                                            ToolTip="Αποθήκευση στη βιβλιοθήκη ερωτήσεων"/>
+                                    <Border Width="1" Height="18" Background="{DynamicResource BorderBrush}" Margin="4,0"/>
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE74D;" Command="{Binding DeleteQuestionCommand}"
+                                            Foreground="{DynamicResource DangerBrush}" ToolTip="Διαγραφή υποερωτήματος"/>
                                 </StackPanel>
                             </Grid>
                         </Border>
@@ -744,51 +932,69 @@
 
                             </TabControl>
 
-                            <!-- Fixed properties panel. -->
+                            <!-- Ιδιότητες υποερωτήματος (σταθερές σε όλες τις καρτέλες). -->
                             <Border Grid.Column="2" Style="{StaticResource EditorPropertiesPanel}">
                                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                     <StackPanel>
-                                        <TextBlock Text="Ιδιότητες" Style="{StaticResource EditorSectionTitle}"/>
-                                        <TextBlock Text="Παραμένουν ορατές σε όλες τις καρτέλες."
-                                                   Style="{StaticResource MutedText}" FontSize="10.5" Margin="0,2,0,12"/>
+                                        <TextBlock Text="ΙΔΙΟΤΗΤΕΣ" Style="{StaticResource OverlineText}" Margin="0,0,0,10"/>
 
-                                        <TextBlock Text="Κωδικός" Style="{StaticResource MutedText}"/>
-                                        <TextBox Text="{Binding SelectedQuestion.Code, UpdateSourceTrigger=PropertyChanged}" Margin="0,5,0,10"/>
-
-                                        <TextBlock Text="Μονάδες" Style="{StaticResource MutedText}"/>
-                                        <TextBox Text="{Binding SelectedQuestion.Points, UpdateSourceTrigger=PropertyChanged}" Margin="0,5,0,10"/>
-
-                                        <TextBlock Text="Τύπος ερώτησης" Style="{StaticResource MutedText}"/>
+                                        <TextBlock Text="Τύπος ερώτησης" Style="{StaticResource FieldLabel}"/>
                                         <ComboBox ItemsSource="{Binding QuestionTypes}" DisplayMemberPath="Label"
                                                   SelectedValuePath="Value" SelectedValue="{Binding SelectedQuestion.Type}"
                                                   Margin="0,5,0,12"/>
 
-                                        <Separator/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,6,0">
+                                                <TextBlock Text="Κωδικός" Style="{StaticResource FieldLabel}"/>
+                                                <TextBox Text="{Binding SelectedQuestion.Code, UpdateSourceTrigger=PropertyChanged}" Margin="0,5,0,12"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="Μονάδες" Style="{StaticResource FieldLabel}"/>
+                                                <TextBox Style="{StaticResource PointsTextBox}" ToolTip="Δέχεται και δεκαδικά, π.χ. 2,5"
+                                                         Text="{Binding SelectedQuestion.Points, UpdateSourceTrigger=PropertyChanged}" Margin="0,5,0,12"/>
+                                            </StackPanel>
+                                        </Grid>
 
-                                        <TextBlock Text="Θέμα" Style="{StaticResource MutedText}" Margin="0,4,0,0"/>
-                                        <TextBlock Text="{Binding SelectedSection.Title}" FontWeight="SemiBold" FontSize="14" Margin="0,4,0,0"/>
-                                        <TextBlock Margin="0,3,0,9">
-                                            <Run Text="Σύνολο: "/>
-                                            <Run Text="{Binding SelectedSection.TotalPoints, Mode=OneWay}" FontWeight="Bold"/>
-                                            <Run Text=" μονάδες"/>
-                                        </TextBlock>
-                                        <Button Content="⚙ Ρυθμίσεις θέματος…" Click="OpenSectionSettings_Click"
-                                                Tag="{Binding SelectedSection}" Style="{StaticResource SecondaryButton}"
-                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                                        <Separator Margin="0,2,0,12"/>
 
-                                        <Separator Margin="0,12"/>
-
-                                        <TextBlock Text="Γρήγορη εικόνα" FontWeight="SemiBold"/>
-                                        <TextBlock Margin="0,7,0,0" Style="{StaticResource MutedText}">
-                                            <Run Text="Εικόνες ερώτησης: "/>
-                                            <Run Text="{Binding SelectedQuestion.Images.Count, Mode=OneWay}" FontWeight="SemiBold"/>
+                                        <TextBlock Text="ΣΥΝΟΛΑ" Style="{StaticResource OverlineText}" Margin="0,0,0,8"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Text="{Binding SelectedSection.Title}" Style="{StaticResource MutedText}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                                            <TextBlock Grid.Column="1" FontWeight="SemiBold">
+                                                <Run Text="{Binding SelectedSection.TotalPoints, Mode=OneWay}"/><Run Text=" μ."/>
+                                            </TextBlock>
+                                            <TextBlock Grid.Row="1" Text="Διαγώνισμα" Style="{StaticResource MutedText}" Margin="0,5,0,0"/>
+                                            <TextBlock Grid.Row="1" Grid.Column="1" FontWeight="SemiBold" Margin="0,5,0,0"
+                                                       Text="{Binding TotalPointsText}"/>
+                                            <TextBlock Grid.Row="2" Text="Εικόνες υποερωτήματος" Style="{StaticResource MutedText}" Margin="0,5,0,0"/>
+                                            <TextBlock Grid.Row="2" Grid.Column="1" FontWeight="SemiBold" Margin="0,5,0,0"
+                                                       Text="{Binding SelectedQuestion.Images.Count, Mode=OneWay}"/>
+                                        </Grid>
+                                        <TextBlock Text="{Binding TotalStatus}" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="11.5" Margin="0,10,0,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding PointsOk}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
                                         </TextBlock>
-                                        <TextBlock Margin="0,5,0,0" Style="{StaticResource MutedText}">
-                                            <Run Text="Διαγώνισμα: "/>
-                                            <Run Text="{Binding Exam.TotalPoints, Mode=OneWay}" FontWeight="SemiBold"/>
-                                            <Run Text=" / 100"/>
-                                        </TextBlock>
-                                        <TextBlock Text="{Binding TotalStatus}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,9,0,0"/>
                                     </StackPanel>
                                 </ScrollViewer>
                             </Border>
@@ -811,20 +1017,24 @@
                                     </Style>
                                 </Border.Style>
                                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <TextBlock Text="Δεν υπάρχει υποερώτημα" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="Πρόσθεσε υποερώτημα από το αριστερό panel για να εμφανιστεί ο editor."
-                                               Style="{StaticResource MutedText}" Margin="0,5,0,0"/>
+                                    <TextBlock Text="&#xE8A5;" FontFamily="{StaticResource IconFont}" FontSize="34"
+                                               Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="Δεν υπάρχει υποερώτημα" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                                    <TextBlock Text="Πρόσθεσε υποερώτημα από τη δομή αριστερά (+ Υποερώτημα)."
+                                               Style="{StaticResource MutedText}" Margin="0,5,0,0" HorizontalAlignment="Center"/>
                                 </StackPanel>
                             </Border>
                         </Grid>
                     </TabItem>
-                    <TabItem Header="Εικόνες" Style="{StaticResource EditorTabItem}">
+                    <TabItem Style="{StaticResource EditorTabItem}">
+                        <TabItem.Header>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xEB9F;" FontSize="12"/>
+                                <TextBlock Text="Εικόνες" Margin="7,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
+                            </StackPanel>
+                        </TabItem.Header>
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="16">
                             <StackPanel>
-                                <TextBlock Text="Εικόνες και διαγράμματα" FontSize="19" FontWeight="SemiBold"/>
-                                <TextBlock Text="Διαχειρίσου χωριστά τις εικόνες του κεντρικού ερωτήματος και του επιλεγμένου υποερωτήματος."
-                                           Style="{StaticResource MutedText}" Margin="0,3,0,12"/>
-
                                 <views:ImageEditorControl Title="Εικόνες κεντρικού ερωτήματος / θέματος"
                                                           Images="{Binding SelectedSection.Images}"/>
 
@@ -846,57 +1056,40 @@
                         </ScrollViewer>
                     </TabItem>
                 </TabControl>
-
-                <!-- Sticky totals bar. -->
-                <Border Grid.Row="2" Margin="18,0,18,12" Padding="12,9" CornerRadius="7"
-                        Background="{DynamicResource AccentSoftBrush}">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="{Binding SelectedSection.Title}" FontWeight="SemiBold"/>
-                            <TextBlock Text=": " FontWeight="SemiBold"/>
-                            <TextBlock Text="{Binding SelectedSection.TotalPoints, Mode=OneWay}" FontWeight="Bold"/>
-                            <TextBlock Text=" μονάδες"/>
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="18,0">
-                            <TextBlock Text="Διαγώνισμα: " FontWeight="SemiBold"/>
-                            <TextBlock Text="{Binding Exam.TotalPoints, Mode=OneWay}" FontWeight="Bold"/>
-                            <TextBlock Text=" / 100"/>
-                        </StackPanel>
-                        <TextBlock Grid.Column="2" Text="{Binding TotalStatus}" FontWeight="SemiBold"/>
-                    </Grid>
-                </Border>
             </Grid>
 
             <GridSplitter Grid.Column="3" Width="5" HorizontalAlignment="Stretch"
-                          Background="{DynamicResource BorderBrush}" ResizeDirection="Columns"
-                          ResizeBehavior="PreviousAndNext" ShowsPreview="True"/>
+                          ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"/>
 
-            <!-- PAGINATED A4 PREVIEW -->
-            <Border Grid.Column="4" Background="{DynamicResource PreviewCanvasBrush}"
-                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
+            <!-- ============ ΠΡΟΕΠΙΣΚΟΠΗΣΗ Α4 ============ -->
+            <Border Grid.Column="4" Background="{DynamicResource PreviewCanvasBrush}">
                 <DockPanel>
                     <Border DockPanel.Dock="Top" Background="{DynamicResource ToolbarBackgroundBrush}"
-                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="12,9">
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="12,8">
                         <Grid>
-                            <StackPanel>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="Προεπισκόπηση Α4" FontWeight="SemiBold"/>
-                                <TextBlock Text="Σελιδοποιημένη προβολή — ίδιο έγγραφο με εκτύπωση και PDF"
-                                           Style="{StaticResource MutedText}" FontSize="10" Margin="0,2,0,0"/>
+                                <TextBlock Text="Ίδια με εκτύπωση και PDF" Style="{StaticResource MutedText}" FontSize="10.5"/>
                             </StackPanel>
-                            <CheckBox x:Name="AnswerKeyPreviewToggle" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                      Content="Προβολή κλειδιού" IsEnabled="{Binding Exam.GenerateAnswerKey}"
+                            <ComboBox Grid.Column="1" Width="110" Margin="0,0,12,0" VerticalAlignment="Center"
+                                      ItemsSource="{Binding GroupNames}" SelectedIndex="{Binding PreviewGroupIndex}"
+                                      ToolTip="Ομάδα που εμφανίζεται, τυπώνεται και εξάγεται"
+                                      Visibility="{Binding HasGroups, Converter={StaticResource BoolToVisibility}}"/>
+                            <CheckBox x:Name="AnswerKeyPreviewToggle" Grid.Column="2" Style="{StaticResource SwitchCheckBox}"
+                                      VerticalAlignment="Center" Content="Κλειδί" ToolTip="Προβολή κλειδιού λύσεων"
+                                      IsEnabled="{Binding Exam.GenerateAnswerKey}"
                                       Checked="AnswerKeyPreviewToggle_Changed" Unchecked="AnswerKeyPreviewToggle_Changed"/>
                         </Grid>
                     </Border>
 
                     <FlowDocumentPageViewer x:Name="PreviewViewer"
                                             Background="{DynamicResource PreviewCanvasBrush}"
-                                            Foreground="#111827"
+                                            Foreground="{DynamicResource TextSecondaryBrush}"
                                             Zoom="55" MinZoom="30" MaxZoom="160"
                                             HorizontalAlignment="Stretch"
                                             VerticalAlignment="Stretch"/>
